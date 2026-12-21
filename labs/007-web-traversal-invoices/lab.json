@@ -1,0 +1,61 @@
+{
+  "id": "007-web-traversal-invoices",
+  "title": "Invoice Download Path Traversal Filter Bypass",
+  "domain": "web-exploitation",
+  "level": 2,
+  "summary": "A billing portal is running on 127.0.0.1:18007. It exposes an invoice listing endpoint and a download endpoint that takes a file name. The server applies a naive filter to block directory traversal before reading the file. Bypass the filter to read a file outside the invoice storage directory.",
+  "objectives": [
+    "Enumerate the invoice API and understand how the download endpoint resolves file names",
+    "Determine how the parent-directory filter can be bypassed with a single pass",
+    "Read a sensitive file outside the invoice directory and recover the verification flag"
+  ],
+  "targets": [
+    {
+      "service": "web",
+      "label": "Billing Portal",
+      "protocol": "http",
+      "port": 18007
+    }
+  ],
+  "flag_sha256": "3a19f551bef0720f99c47dfb5fecb0c08f59518dc886c96e554bd054b6d9ae5f",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Start at GET / and GET /api/invoices to see the available files, then fetch one with GET /api/invoices/download?file=invoice-1001.pdf. Test how the file parameter reacts to ../ sequences and encoded variants."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The filter removes '../' once and then joins the result with the invoice directory without checking the final resolved path. Think about how a string like ....// behaves when '../' is stripped in a single non-recursive pass, and how many directory levels separate the invoice folder from the app root."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Request GET /api/invoices/download?file=....//....//flag.txt (URL-encode if needed). After the strip, ....// becomes ../ and the path resolves two levels above /app/data/invoices to /app/flag.txt."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Send download requests and test encoded traversal payloads against the file parameter.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "ffuf",
+      "binary": "ffuf",
+      "why": "Enumerate API routes and fuzz file names against the download endpoint.",
+      "install_arch": "sudo pacman -S ffuf"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The download handler relied on a single-pass string replacement of '../' as its only traversal defense and then joined the untrusted file parameter onto the invoice directory without canonicalizing or confining the resolved path, so a crafted name escaped to the application root.",
+    "defensive_fix": "Resolve the candidate path with path.resolve, verify it stays inside the intended base directory (e.g. resolved.startsWith(baseDir + path.sep)), serve files by opaque database IDs rather than user-supplied names, and run with the smallest filesystem permissions needed.",
+    "references": [
+      "OWASP WSTG-ATHZ-01: Testing Directory Traversal / File Include",
+      "CWE-22: Improper Limitation of a Pathname to a Restricted Directory",
+      "OWASP Path Traversal"
+    ]
+  }
+}

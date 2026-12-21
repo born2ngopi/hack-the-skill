@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DockerManager,
+  aggregateContainerState,
+  classifyDockerError,
+  parseDockerPsNdjson,
+} from '../server/utils/dockerManager'
+
+describe('dockerManager helpers', () => {
+  it('parses NDJSON docker ps output and comma-separated labels', () => {
+    const ndjson = [
+      JSON.stringify({
+        ID: 'aaa',
+        Names: 'hts-002-api-1',
+        State: 'running',
+        Status: 'Up 10 seconds (healthy)',
+        Labels: 'hts.managed=true,hts.lab_id=002-auth-jwt-idor-api,com.docker.compose.project=hts-002-auth-jwt-idor-api',
+      }),
+      JSON.stringify({
+        ID: 'bbb',
+        Names: 'hts-002-redis-1',
+        State: 'running',
+        Status: 'Up 11 seconds (healthy)',
+        Labels: 'hts.managed=true,hts.lab_id=002-auth-jwt-idor-api,com.docker.compose.project=hts-002-auth-jwt-idor-api',
+      }),
+    ].join('\n')
+
+    const parsed = parseDockerPsNdjson(ndjson)
+    expect(parsed).toHaveLength(2)
+    expect(parsed[0].labId).toBe('002-auth-jwt-idor-api')
+    expect(parsed[0].project).toBe('hts-002-auth-jwt-idor-api')
+    expect(aggregateContainerState(parsed)).toBe('running')
+  })
+
+  it('classifies daemon unavailable, permission denied, and port in use errors', () => {
+    expect(classifyDockerError('Cannot connect to the Docker daemon at unix:///var/run/docker.sock').code).toBe(
+      'docker_unavailable',
+    )
+    expect(classifyDockerError('permission denied while trying to connect to /var/run/docker.sock').code).toBe(
+      'docker_permission_denied',
+    )
+    expect(classifyDockerError('Bind for 127.0.0.1:18001 failed: port is already allocated').code).toBe('port_in_use')
+  })
+
+  it('rejects concurrent lifecycle operations via fail-fast global mutex', async () => {
+    let releaseRunner!: () => void
+    const manager = new DockerManager(
+      () =>
+        new Promise((resolve) => {
+          releaseRunner = () => resolve({ stdout: '', stderr: '' })
+        }),
+    )
+
+    const first = manager.startLabAsync('001-test', '/tmp')
+    const second = manager.startLabAsync('002-test', '/tmp')
+    expect(first.accepted).toBe(true)
+    expect(second.accepted).toBe(false)
+
+    releaseRunner()
+    await new Promise((r) => setTimeout(r, 20))
+  })
+})

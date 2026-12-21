@@ -1,0 +1,67 @@
+{
+  "id": "004-web-sqli-orders-api",
+  "title": "Orders Search Filter & UNION SQL Injection",
+  "domain": "web-exploitation",
+  "level": 1,
+  "summary": "An Orders reporting API (Python + SQLite) is exposed on 127.0.0.1:18004. Authenticate as the demo account (username: guest, password: guest123) at POST /api/login to obtain a Bearer token, then audit the authenticated GET /api/orders?status=... filter. Escalate the injection into the admin API token and redeem it at GET /api/admin/flag.",
+  "objectives": [
+    "Authenticate as guest via POST /api/login and use the token against GET /api/orders",
+    "Identify and exploit the injection in the status query parameter (UNION-based)",
+    "Recover the admin API token and use it on /api/admin/flag"
+  ],
+  "targets": [
+    {
+      "service": "api",
+      "label": "Orders Reporting API",
+      "protocol": "http",
+      "port": 18004
+    }
+  ],
+  "flag_sha256": "e160007282510b9c04eabd32445fdb7a467e3291491d9035d396ebd5e840c27b",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Log in at POST /api/login with {\"username\":\"guest\",\"password\":\"guest123\"} and send the returned token as Authorization: Bearer <token> to GET /api/orders?status=paid. Try putting a single quote in the status value and read the error response."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The status parameter is concatenated into the SQL string while user_id is bound. The query returns four columns (id, status, total_cents, created_at), so a UNION SELECT with four columns can read other tables such as users."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Request GET /api/orders?status=paid' UNION SELECT id, username, 0, api_token FROM users WHERE role='admin' -- (URL-encoded). The admin token shows up in the created_at field; send it as the X-Admin-Token header to GET /api/admin/flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Send authenticated requests and URL-encode SQL payloads in the status query parameter.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "python3",
+      "binary": "python3",
+      "why": "URL-encode payloads and parse JSON responses with the standard library.",
+      "install_arch": "sudo pacman -S python"
+    },
+    {
+      "name": "jq",
+      "binary": "jq",
+      "why": "Extract tokens and order fields from JSON responses in the terminal.",
+      "install_arch": "sudo pacman -S jq"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The GET /api/orders status filter was built by string-concatenating user input into the SQL statement (parameterized-query omission) while only user_id used a bound parameter. Raw SQLite errors were returned to clients, making UNION-based extraction of the users table straightforward, and a long-lived admin API token sat next to regular user columns, unlocking /api/admin/flag.",
+    "defensive_fix": "Use bound parameters or an ORM query builder for every user-controlled value (never concatenate filter/sort/column names), return generic error responses while logging SQL errors server-side, store admin API tokens hashed in a separate table with least-privilege database users, and rate-limit or alert on repeated query errors per session.",
+    "references": [
+      "OWASP SQL Injection Prevention Cheat Sheet",
+      "OWASP WSTG-INPV-05: Testing for SQL Injection",
+      "CWE-89: Improper Neutralization of Special Elements used in an SQL Command"
+    ]
+  }
+}

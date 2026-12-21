@@ -1,0 +1,66 @@
+{
+  "id": "002-auth-jwt-idor-api",
+  "title": "API Object Reference & Weak JWT Secret",
+  "domain": "auth-access-control",
+  "level": 1,
+  "summary": "A multi-service Node API backed by Redis handles user profiles and administrative configuration on port 18002. You are given a low-privilege demo account (username: guest, password: guest123) at POST /api/login. Audit object-level authorization and JWT signing to reach the protected admin flag endpoint.",
+  "objectives": [
+    "Authenticate as the demo user via POST /api/login",
+    "Audit /api/users/:id for broken object-level authorization",
+    "Inspect how admin JWT tokens are signed and access /api/admin/flag"
+  ],
+  "targets": [
+    {
+      "service": "api",
+      "label": "Multi-Service Auth API",
+      "protocol": "http",
+      "port": 18002
+    }
+  ],
+  "flag_sha256": "83af3d8f40e1150b6783b05bb504d8d7fd2fc6e3094a0378aae3b0a5e56f8899",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Call POST /api/login with JSON {\"username\":\"guest\",\"password\":\"guest123\"} to obtain a Bearer token, then inspect /api/users/2 and adjacent numeric user IDs."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "GET /api/users/1 does not verify whether the caller owns user ID 1 and returns an internal note containing the service's dev JWT signing key."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Sign an HS256 JWT with payload {\"sub\":1,\"username\":\"admin\",\"role\":\"admin\"} using the leaked signing key from /api/users/1, then request GET /api/admin/flag with that Bearer token."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Send authenticated API requests with custom Authorization headers and JSON bodies.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "jq",
+      "binary": "jq",
+      "why": "Parse JSON API responses and extract tokens or fields quickly in the terminal.",
+      "install_arch": "sudo pacman -S jq"
+    },
+    {
+      "name": "python3",
+      "binary": "python3",
+      "why": "Decode and construct HS256 JWT payloads using standard library hmac and base64 modules.",
+      "install_arch": "sudo pacman -S python"
+    }
+  ],
+  "debrief": {
+    "root_cause": "Two backend flaws chained together: /api/users/:id lacked an ownership check (Broken Object Level Authorization / IDOR), exposing an internal dev note containing a weak hardcoded JWT secret, which allowed minting an admin role token.",
+    "defensive_fix": "Enforce strict ownership or role checks on every /api/users/:id lookup, never store secrets in user profile records, load a high-entropy 256-bit JWT secret from runtime secret management, and keep Redis isolated on an internal network.",
+    "references": [
+      "OWASP API1:2023 Broken Object Level Authorization",
+      "OWASP API2:2023 Broken Authentication"
+    ]
+  }
+}

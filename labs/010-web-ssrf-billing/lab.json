@@ -1,0 +1,61 @@
+{
+  "id": "010-web-ssrf-billing",
+  "title": "Preview Proxy SSRF to Internal Billing Service",
+  "domain": "web-exploitation",
+  "level": 1,
+  "summary": "A support bridge API on 127.0.0.1:18010 offers a URL preview endpoint that fetches remote content server-side. A second service is only reachable inside the lab's private network. Inspect the API's status and preview behavior, then abuse the server-side fetch to reach the internal service.",
+  "objectives": [
+    "Inspect GET /api/status and the GET /api/preview?url=... endpoint behavior",
+    "Determine why the URL denylist fails to protect the internal upstream",
+    "Use server-side request forgery to retrieve the flag from the internal service"
+  ],
+  "targets": [
+    {
+      "service": "api",
+      "label": "Support Bridge API",
+      "protocol": "http",
+      "port": 18010
+    }
+  ],
+  "flag_sha256": "bfc8b83df74d4dd7e2f64d25955f46e1a6e5c497cf24566f58c934f374af503f",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Start at GET / and GET /api/status to learn about the service and its dependencies, then call GET /api/preview?url=http://example.com to see what the preview proxy returns."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The proxy rejects URLs containing loopback or link-local patterns, but it does not restrict which internal hostnames are reachable. Compare the blocked patterns against the upstream address exposed by /api/status and try path discovery on that upstream."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Request GET /api/preview?url=http://billing:8080/internal/flag (URL-encoded). The API fetches the internal billing service from inside the network and returns its flag JSON inside the body field."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Query the status endpoint and pass URL-encoded targets to the preview proxy.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "jq",
+      "binary": "jq",
+      "why": "Parse nested JSON responses returned by the preview proxy.",
+      "install_arch": "sudo pacman -S jq"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The preview endpoint fetched arbitrary user-supplied URLs from the server side and relied on a substring denylist for loopback and metadata addresses. Internal service names on the private Docker network (billing:8080) were not covered, so the proxy was abused to read an internal-only admin endpoint.",
+    "defensive_fix": "Do not let users dictate arbitrary outbound hosts. Use an explicit allowlist of permitted schemes, hostnames and ports, resolve DNS and reject private/link-local/loopback ranges after resolution (including on redirects), isolate egress with network policies, and protect internal admin endpoints with authentication even inside the private network.",
+    "references": [
+      "OWASP WSTG-INPV-19: Testing for Server-Side Request Forgery",
+      "OWASP SSRF Prevention Cheat Sheet",
+      "CWE-918: Server-Side Request Forgery (SSRF)"
+    ]
+  }
+}

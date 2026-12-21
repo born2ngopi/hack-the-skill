@@ -1,0 +1,54 @@
+{
+  "id": "003-linux-privesc-sudo",
+  "title": "Sudoers Least-Privilege Audit",
+  "domain": "linux-privesc",
+  "level": 1,
+  "summary": "You have SSH access as the low-privilege user 'learner' (password: learner123, or key labs/003-linux-privesc-sudo/learner_ed25519) on 127.0.0.1:18003. Audit the container's sudo configuration to read /root/flag.txt inside the container.",
+  "objectives": [
+    "Connect via SSH as learner on 127.0.0.1:18003",
+    "Enumerate permitted sudo commands with sudo -l",
+    "Identify the overly broad sudoers rule and read /root/flag.txt"
+  ],
+  "targets": [
+    {
+      "service": "ssh",
+      "label": "Container SSH Target",
+      "protocol": "ssh",
+      "port": 18003
+    }
+  ],
+  "flag_sha256": "722a1b674af99bcecc07c2fdf9f08cd7f6e7e8965b052afb60103183e1691cda",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Connect with: ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 18003 learner@127.0.0.1 (password: learner123), then inspect your sudo permissions."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "Run sudo -l. Notice which standard Linux utility learner is permitted to execute as root without a password."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Because /usr/bin/find supports -exec, running sudo /usr/bin/find . -maxdepth 0 -exec /bin/cat /root/flag.txt \\; -quit reads the root-owned flag file."
+    }
+  ],
+  "tools": [
+    {
+      "name": "ssh",
+      "binary": "ssh",
+      "why": "Connect to the unprivileged container shell over loopback port 18003.",
+      "install_arch": "sudo pacman -S openssh"
+    }
+  ],
+  "debrief": {
+    "root_cause": "Granting NOPASSWD sudo access to /usr/bin/find allows executing arbitrary commands via the -exec flag, effectively giving full root execution inside the container.",
+    "defensive_fix": "Avoid granting sudo access to general-purpose utilities with command-execution flags (find, vim, less, tar, python). Wrap narrow operational tasks in root-owned scripts with fixed arguments and validated inputs.",
+    "references": [
+      "GTFOBins: find (sudo)",
+      "CIS Linux Benchmark: Restrict sudo privileges"
+    ]
+  }
+}

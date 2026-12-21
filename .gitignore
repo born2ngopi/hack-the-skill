@@ -1,0 +1,43 @@
+# Dependencies & build outputs
+node_modules/
+.nuxt/
+.output/
+.nitro/
+.cache/
+.data/
+dist/
+coverage/
+
+# Personal learner state
+data/progress.csv
+data/notes/
+
+# Lab runtime/build leftovers
+labs/**/node_modules/
+labs/**/__pycache__/
+labs/**/*.pyc
+
+# Temporary EGM brainstorm & review artifacts (final doc lives in docs/designs/)
+concepts_brief.md
+design_draft.md
+zoom_out_report.md
+intermediate_zoom_out_report.md
+comprehension_report.md
+critic_report.md
+goldfish_review_report.md
+implementation_readiness_report.md
+consolidated_review_report.md
+
+# Environment, logs, temp & editor files
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

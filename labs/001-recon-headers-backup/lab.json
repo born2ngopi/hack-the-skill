@@ -1,0 +1,60 @@
+{
+  "id": "001-recon-headers-backup",
+  "title": "Hidden Backup & Header Leak",
+  "domain": "recon-enumeration",
+  "level": 0,
+  "summary": "A staging service is running locally on port 18001. Inspect its HTTP responses and discover any exposed operational files left behind during deployment.",
+  "objectives": [
+    "Inspect raw HTTP response headers on the root endpoint",
+    "Enumerate internal routes or backup artifacts exposed by the web server",
+    "Recover the verification flag"
+  ],
+  "targets": [
+    {
+      "service": "web",
+      "label": "Staging Web Service",
+      "protocol": "http",
+      "port": 18001
+    }
+  ],
+  "flag_sha256": "5528b972bfd5c44ad093e4bd2e474db6c8df83f5e737acb00b828547ed70541a",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Browsers hide custom response headers by default. Fetch the root URL with curl -i or curl -I and read every header."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "Notice the X-Debug-Route header pointing to an internal configuration path. Check what files or backup extensions (.bak) might live under that prefix."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Request GET http://127.0.0.1:18001/ops-internal/config.json.bak to retrieve the exposed configuration backup containing the flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Inspect raw HTTP status lines, headers, and bodies without browser caching.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "ffuf",
+      "binary": "ffuf",
+      "why": "Fast HTTP route and extension fuzzing to uncover unlinked backup files.",
+      "install_arch": "sudo pacman -S ffuf"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The server emitted an internal routing header (X-Debug-Route) in responses and served a leftover backup artifact (config.json.bak) directly from the web root.",
+    "defensive_fix": "Strip debug/internal headers at the reverse proxy or middleware layer, store configuration outside the static web root, and deny access to backup extensions (.bak, .orig, .swp) in web server rules.",
+    "references": [
+      "OWASP WSTG-CONF-04: Review Old Backup and Unreferenced Files for Sensitive Information",
+      "OWASP WSTG-INFO-02: Fingerprint Web Server"
+    ]
+  }
+}

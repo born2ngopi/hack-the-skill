@@ -1,0 +1,67 @@
+{
+  "id": "009-auth-jwt-kid-traversal",
+  "title": "JWT Key ID Path Traversal",
+  "domain": "auth-access-control",
+  "level": 2,
+  "summary": "An identity gateway on 127.0.0.1:18009 issues HS256 JWTs. A demo account is available at POST /api/login (username: guest, password: guest123). Audit how tokens are verified - especially the JWT header - and forge a token that satisfies the admin flag endpoint at GET /api/admin/flag.",
+  "objectives": [
+    "Log in as guest and inspect every field of the JWT header and payload",
+    "Identify the trust flaw in how the verification key is selected",
+    "Forge a valid admin token and retrieve the flag from /api/admin/flag"
+  ],
+  "targets": [
+    {
+      "service": "api",
+      "label": "Identity Gateway",
+      "protocol": "http",
+      "port": 18009
+    }
+  ],
+  "flag_sha256": "75731655e6c7a465d60a98a4b2df89376c9861ba8411c29acd73c390160b605f",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Call POST /api/login with {\"username\":\"guest\",\"password\":\"guest123\"} and decode the token: echo '<token>' | cut -d. -f1 | base64 -d. Look at every header field, not only alg."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The kid header is joined onto the server's key directory and read as a file path without sanitization. Think about which filesystem path contains zero bytes so the HMAC key becomes an empty string you can guess."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Forge an HS256 token with header kid set to ../../../../dev/null (reads /dev/null as an empty key), payload {\"sub\":1,\"username\":\"admin\",\"role\":\"admin\"}, and an HMAC-SHA256 signature computed with an empty secret. Send it as Authorization: Bearer <token> to GET /api/admin/flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Authenticate and send forged bearer tokens to the protected endpoint.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "python3",
+      "binary": "python3",
+      "why": "Decode base64url JWT segments and compute an HS256 signature with the standard library.",
+      "install_arch": "sudo pacman -S python"
+    },
+    {
+      "name": "jq",
+      "binary": "jq",
+      "why": "Parse login responses and flag output.",
+      "install_arch": "sudo pacman -S jq"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The verifier trusted the attacker-controlled JWT kid header to build the key file path via path.join(keyDir, kid) and then read it from disk. Traversing to /dev/null made the HMAC verification key an empty byte string, allowing an admin token to be signed without knowing any real secret.",
+    "defensive_fix": "Never use untrusted input to construct key file paths. Map kid values against an explicit in-memory allowlist of known key IDs, enforce fixed algorithm and key type per endpoint, and use a maintained JWT library with strict verification options rather than hand-rolled JWT parsing.",
+    "references": [
+      "OWASP JWT Cheat Sheet",
+      "CWE-22: Improper Limitation of a Pathname to a Restricted Directory",
+      "CWE-347: Improper Verification of Cryptographic Signature"
+    ]
+  }
+}

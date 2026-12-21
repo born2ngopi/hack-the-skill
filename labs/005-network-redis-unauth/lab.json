@@ -1,0 +1,61 @@
+{
+  "id": "005-network-redis-unauth",
+  "title": "Unauthenticated Redis Data Store",
+  "domain": "network-services",
+  "level": 0,
+  "summary": "A non-HTTP service is listening on 127.0.0.1:18005. Fingerprint the service, connect with a native client, and enumerate the data the application left behind.",
+  "objectives": [
+    "Identify the network service exposed on 127.0.0.1:18005",
+    "Connect without credentials and enumerate stored keys",
+    "Inspect the application's configuration hash and recover the verification flag"
+  ],
+  "targets": [
+    {
+      "service": "redis",
+      "label": "Redis Data Store",
+      "protocol": "tcp",
+      "port": 18005
+    }
+  ],
+  "flag_sha256": "427017daddc3942124faaf141689445fa82a5fd1010ff3c2df6a35dd69cd515b",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "The target does not speak HTTP. Fingerprint it with nmap -sV -p 18005 127.0.0.1 or try connecting with redis-cli -h 127.0.0.1 -p 18005."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "Redis accepts commands without AUTH. Enumerate the keyspace with KEYS * and inspect interesting keys using GET for strings or HGETALL for hashes."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Run redis-cli -h 127.0.0.1 -p 18005 KEYS '*', then HGETALL app:secrets to read the verification_flag field."
+    }
+  ],
+  "tools": [
+    {
+      "name": "redis-cli",
+      "binary": "redis-cli",
+      "why": "Native Redis client to run KEYS, GET and HGETALL against the exposed service.",
+      "install_arch": "sudo pacman -S redis"
+    },
+    {
+      "name": "nmap",
+      "binary": "nmap",
+      "why": "Fingerprint non-HTTP services and confirm the Redis banner on the target port.",
+      "install_arch": "sudo pacman -S nmap"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The Redis instance was started with no requirepass/ACL authentication and published on the host interface, and the application stored sensitive configuration (including the verification flag) in the shared key-value store alongside ordinary session data.",
+    "defensive_fix": "Enable Redis authentication with ACLs or requirepass, bind the service only to a private Docker network with no host port publication, never store long-lived secrets in a cache, and restrict dangerous commands (KEYS, CONFIG, FLUSHALL) for application users.",
+    "references": [
+      "Redis Security: Authentication and ACLs",
+      "CWE-306: Missing Authentication for Critical Function",
+      "OWASP WSTG-CONF-06: Test HTTP Methods / Network Services"
+    ]
+  }
+}

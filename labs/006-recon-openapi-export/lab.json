@@ -1,0 +1,67 @@
+{
+  "id": "006-recon-openapi-export",
+  "title": "OpenAPI Discovery & Forgotten Legacy Export",
+  "domain": "recon-enumeration",
+  "level": 1,
+  "summary": "An Inventory API is exposed on 127.0.0.1:18006. The root endpoint reveals no route list. Enumerate common API documentation locations to find the service contract, audit the endpoints it describes for unsafe leftovers, and reach the admin flag endpoint.",
+  "objectives": [
+    "Enumerate common API documentation paths to discover the machine-readable service contract",
+    "Identify deprecated or unlisted endpoints in the contract and request them",
+    "Use the leaked admin credential against the protected flag endpoint"
+  ],
+  "targets": [
+    {
+      "service": "api",
+      "label": "Inventory API",
+      "protocol": "http",
+      "port": 18006
+    }
+  ],
+  "flag_sha256": "58a4eddffc28130721682223637cefd7c671111eabf5b687724aeb6a655ca671",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "The root endpoint only returns service metadata. Fuzz or probe for common API documentation files such as /openapi.json, /swagger.json, /api-docs or /docs."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "Read the OpenAPI document carefully. One endpoint is marked deprecated and is not covered by the authentication middleware that protects the other routes."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "GET /api/v1/export/legacy returns a full user export without authentication. Copy the admin user's api_token and send it as the X-Admin-Token header to GET /api/v1/admin/flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Probe documentation endpoints and request JSON APIs directly.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "ffuf",
+      "binary": "ffuf",
+      "why": "Fuzz common API documentation filenames when no route index is published.",
+      "install_arch": "sudo pacman -S ffuf"
+    },
+    {
+      "name": "jq",
+      "binary": "jq",
+      "why": "Read the OpenAPI contract and extract tokens from JSON responses.",
+      "install_arch": "sudo pacman -S jq"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The API published a complete OpenAPI contract listing a deprecated legacy export endpoint that was never attached to the authentication middleware, so the export leaked every user record including long-lived admin API tokens.",
+    "defensive_fix": "Delete deprecated endpoints instead of leaving them mounted, enforce authentication at the router/middleware group level so no route is accidentally public, and never serialize credential or token fields in bulk exports (use dedicated DTOs with field allowlists).",
+    "references": [
+      "OWASP API8:2023 Security Misconfiguration",
+      "OWASP API3:2023 Broken Object Property Level Authorization",
+      "OWASP WSTG-CONF-05: Enumerate Infrastructure and Application Admin Interfaces"
+    ]
+  }
+}
