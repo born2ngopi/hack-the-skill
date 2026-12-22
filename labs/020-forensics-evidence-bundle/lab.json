@@ -1,0 +1,72 @@
+{
+  "id": "020-forensics-evidence-bundle",
+  "title": "Evidence Bundle & Image Metadata Drift",
+  "domain": "forensics-crypto",
+  "level": 1,
+  "summary": "An incident evidence portal on port 18020 hosts a ZIP archive of collected screen captures alongside a baseline SHA-256 hash manifest. Verify archive integrity, isolate the altered image artifact, and inspect its PNG metadata chunks to recover the verification flag.",
+  "objectives": [
+    "Enumerate the evidence portal and download the archived incident bundle",
+    "Verify archived PNG files against the SHA-256 manifest to pinpoint the modified image",
+    "Inspect PNG tEXt metadata chunks and decode the embedded audit trace"
+  ],
+  "targets": [
+    {
+      "service": "portal",
+      "label": "Incident Evidence Portal",
+      "protocol": "http",
+      "port": 18020
+    }
+  ],
+  "flag_sha256": "a294c4746d3f206afe30d7d397c93cdef3b0685b0abd6b1ec1ed0be099389def",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Fetch http://127.0.0.1:18020/ to inspect the JSON artifact index, then download and extract the incident ZIP bundle."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "Run sha256sum -c manifest.sha256 inside the extracted folder to identify which capture PNG differs from its recorded baseline hash."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Read the metadata chunks of the mismatched PNG using exiftool or strings, locate the Audit-Trace field, and Base64-decode its value to obtain the flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Query the local evidence portal and download the ZIP artifact.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "unzip",
+      "binary": "unzip",
+      "why": "List and extract files packaged inside the ZIP evidence bundle.",
+      "install_arch": "sudo pacman -S unzip"
+    },
+    {
+      "name": "sha256sum",
+      "binary": "sha256sum",
+      "why": "Verify extracted files against manifest.sha256 to detect hash mismatches.",
+      "install_arch": "sudo pacman -S coreutils"
+    },
+    {
+      "name": "exiftool",
+      "binary": "exiftool",
+      "why": "Inspect embedded PNG tEXt metadata fields without opening an image editor.",
+      "install_arch": "sudo pacman -S perl-image-exiftool"
+    }
+  ],
+  "debrief": {
+    "root_cause": "An automated diagnostic collector wrote an encoded trace token into a PNG tEXt metadata chunk after baseline hashes were recorded, leaving sensitive diagnostic data inside an archived image header.",
+    "defensive_fix": "Strip non-essential metadata chunks (EXIF, tEXt, zTXt, iTXt) during artifact export, enforce cryptographic manifest verification in CI/archive pipelines, and avoid storing sensitive tokens inside media metadata.",
+    "references": [
+      "PNG Specification Section 11.3.4: Textual Information (tEXt)",
+      "NIST SP 800-86: Guide to Integrating Forensic Techniques into Incident Response"
+    ]
+  }
+}

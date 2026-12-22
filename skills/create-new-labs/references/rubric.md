@@ -9,6 +9,7 @@ Use this rubric when generating labs via `create-new-labs` so challenges stay re
 3. `auth-access-control`: IDOR / BOLA, broken JWT verification (`alg: none`, weak HMAC secret, `kid` traversal), mass assignment, session fixation, RBAC bypass, OAuth/state flaws.
 4. `linux-privesc`: **Strictly in-container unprivileged-to-root escalation** via misconfigured `sudoers`, writable root cron/systemd timers, SUID binaries, PATH hijacking, readable backup credentials, or writable service scripts. Never container escape.
 5. `network-services`: Non-HTTP local services (Redis unauthenticated, FTP anonymous/misconfig, SMTP/POP3, custom TCP binary/text protocols, internal service pivoting within a multi-container Compose bridge).
+6. `forensics-crypto`: Digital forensics and CTF artifact research served via a local container HTTP evidence portal (ZIP/archive inspection, hidden or orphaned archive entries, PNG/JPEG metadata chunks and file signatures, encoding layers, and hash/manifest verification).
 
 ## Difficulty Levels
 

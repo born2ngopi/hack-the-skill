@@ -7,7 +7,7 @@ Proyek ini dibuat untuk kebutuhan belajar cybersecurity saya secara pribadi mela
 ## Fitur Utama
 
 - **Nuxt 4 Lab Workbench (`127.0.0.1:3000`):** Antarmuka lokal untuk menjalankan, menghentikan, me-reset, dan menghapus image container lab (maksimal 1 lab aktif dalam satu waktu).
-- **Peta Progres & Filter:** Matriks progres lintas 5 domain (Recon & Enumeration, Web Exploitation, Auth & Access Control, Linux PrivEsc, Network & Services) untuk Level 0 sampai Level 3, dilengkapi filter Domain, Level, Status, dan pagination.
+- **Peta Progres & Filter:** Matriks progres lintas 6 domain (Recon & Enumeration, Web Exploitation, Auth & Access Control, Linux PrivEsc, Network & Services, Forensics & Crypto) untuk Level 0 sampai Level 3, dilengkapi filter Domain, Level, Status, dan pagination.
 - **Alur Latihan Nyata:** Menyerang target langsung dari terminal lokal, dibantu Tool Readiness Card (cek binary otomatis + perintah install), Progressive Hint 3 tingkat, verifikasi flag server-side (SHA-256), Defensive Debrief pasca-solved, dan catatan Markdown pribadi.
 - **Portable AI Skill (`skills/create-new-labs/SKILL.md`):** Skill standar lintas AI coding agent (Gemini, OpenCode, Claude Code, Codex) yang membaca progres di `data/progress.csv`, membuat lab baru sesuai domain/level yang dibutuhkan, memvalidasi keamanan Compose, dan menjalankan uji eksploitasi otomatis (`verify.sh`) sebelum lab siap dimainkan.
 - **Keamanan Host by Default:** Static Docker Compose linter menolak port non-`127.0.0.1`, `privileged: true`, `cap_add`, host namespace, symlink escape, serta mewajibkan batas `mem_limit`, `pids_limit`, `cpus`, dan `healthcheck`.
