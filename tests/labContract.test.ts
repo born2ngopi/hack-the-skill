@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LabDefinitionSchema, deriveTargetEntrypoint } from '../shared/labContract'
+import { DOMAIN_LABELS, LAB_DOMAINS, LabDefinitionSchema, deriveTargetEntrypoint } from '../shared/labContract'
 
 const validLab = {
   id: '001-recon-headers-backup',
@@ -40,6 +40,17 @@ const validLab = {
 describe('LabDefinitionSchema', () => {
   it('accepts a valid lab definition', () => {
     const parsed = LabDefinitionSchema.safeParse(validLab)
+    expect(parsed.success).toBe(true)
+  })
+
+  it('accepts forensics-crypto domain definitions', () => {
+    expect(LAB_DOMAINS).toContain('forensics-crypto')
+    expect(DOMAIN_LABELS['forensics-crypto']).toBe('Forensics & Crypto')
+    const parsed = LabDefinitionSchema.safeParse({
+      ...validLab,
+      id: '020-forensics-evidence-bundle',
+      domain: 'forensics-crypto',
+    })
     expect(parsed.success).toBe(true)
   })
 

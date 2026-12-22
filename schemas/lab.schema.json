@@ -18,7 +18,8 @@
         "web-exploitation",
         "auth-access-control",
         "linux-privesc",
-        "network-services"
+        "network-services",
+        "forensics-crypto"
       ]
     },
     "level": {

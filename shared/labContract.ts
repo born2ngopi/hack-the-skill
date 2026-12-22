@@ -6,6 +6,7 @@ export const LAB_DOMAINS = [
   'auth-access-control',
   'linux-privesc',
   'network-services',
+  'forensics-crypto',
 ] as const
 
 export type LabDomain = (typeof LAB_DOMAINS)[number]
@@ -16,6 +17,7 @@ export const DOMAIN_LABELS: Record<LabDomain, string> = {
   'auth-access-control': 'Auth & Access Control',
   'linux-privesc': 'Linux PrivEsc',
   'network-services': 'Network & Services',
+  'forensics-crypto': 'Forensics & Crypto',
 }
 
 export const LAB_LEVELS = [0, 1, 2, 3] as const
