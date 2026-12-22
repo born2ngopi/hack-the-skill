@@ -63,5 +63,33 @@
       "CWE-22: Improper Limitation of a Pathname to a Restricted Directory",
       "CWE-347: Improper Verification of Cryptographic Signature"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Path Traversal pada Header Key ID (kid) JWT",
+      "summary": "Sebuah gateway identitas di 127.0.0.1:18009 menerbitkan token JWT HS256. Akun demo tersedia di POST /api/login (username: guest, password: guest123). Audit cara server memverifikasi token, khususnya bagian header JWT, untuk mengakses endpoint flag admin di GET /api/admin/flag.",
+      "objectives": [
+        "Masuk sebagai guest dan periksa seluruh kolom pada header serta payload JWT",
+        "Identifikasi celah kepercayaan pada cara server memilih berkas kunci verifikasi",
+        "Buat token admin yang valid dan ambil flag dari /api/admin/flag"
+      ],
+      "target_labels": {
+        "api": "Gateway Identitas"
+      },
+      "hints": [
+        "Kirim permintaan POST /api/login menggunakan akun guest lalu dekode segmen pertama token JWT (base64url). Perhatikan semua kolom di header, bukan hanya alg.",
+        "Nilai header kid digabungkan langsung ke direktori kunci server dan dibaca sebagai berkas tanpa sanitasi. Pikirkan berkas standar sistem Linux yang selalu berukuran nol byte sehingga kunci HMAC dapat diketahui secara pasti (string kosong).",
+        "Arahkan nilai header kid melalui jalur relatif ke /dev/null sehingga server membaca kunci kosong, tandatangani payload ber-role admin menggunakan HMAC-SHA256 dengan rahasia kosong, lalu kirim sebagai Bearer token ke GET /api/admin/flag."
+      ],
+      "tool_whys": {
+        "curl": "Melakukan autentikasi dan mengirim Bearer token ke endpoint yang dilindungi.",
+        "python3": "Mendekode segmen JWT base64url dan menghitung tanda tangan HS256 menggunakan pustaka standar.",
+        "jq": "Mengurai respons JSON dari endpoint login dan flag."
+      },
+      "debrief": {
+        "root_cause": "Verifikator mempercayai header kid dari klien untuk menyusun jalur berkas kunci melalui path.join(keyDir, kid) lalu membacanya dari disk. Mengarahkan jalur ke /dev/null membuat kunci verifikasi HMAC bernilai byte kosong sehingga token admin dapat ditandatangani tanpa mengetahui kunci rahasia asli.",
+        "defensive_fix": "Jangan pernah menggunakan input yang tidak tepercaya untuk membentuk jalur berkas kunci. Petakan nilai kid terhadap daftar izin (allowlist) ID kunci yang sudah dikenal di memori, kunci algoritma serta tipe kunci per endpoint, dan gunakan pustaka JWT terawat dengan opsi verifikasi ketat."
+      }
+    }
   }
 }

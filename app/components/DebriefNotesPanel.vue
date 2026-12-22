@@ -9,7 +9,15 @@ const props = defineProps<{
 
 const notesText = ref(props.initialNotes)
 const saving = ref(false)
-const saveFeedback = ref<{ type: 'success' | 'error'; text: string } | null>(null)
+const saveFeedbackState = ref<{ type: 'success' } | { type: 'error'; message?: string } | null>(null)
+const { t } = useLocale()
+
+const saveFeedbackText = computed(() => {
+  const fb = saveFeedbackState.value
+  if (!fb) return ''
+  if (fb.type === 'success') return t('debrief.savedTo', { id: props.labId })
+  return fb.message || t('debrief.saveFailed')
+})
 
 watch(
   () => props.initialNotes,
@@ -20,18 +28,18 @@ watch(
 
 async function saveNotes() {
   saving.value = true
-  saveFeedback.value = null
+  saveFeedbackState.value = null
   try {
     await $fetch(`/api/labs/${props.labId}/notes`, {
       method: 'PUT',
       body: { content: notesText.value },
     })
-    saveFeedback.value = { type: 'success', text: `Saved to data/notes/${props.labId}.md` }
+    saveFeedbackState.value = { type: 'success' }
   } catch (err: unknown) {
     const e = err as { data?: { data?: { message?: string }; message?: string }; message?: string }
-    saveFeedback.value = {
+    saveFeedbackState.value = {
       type: 'error',
-      text: e.data?.data?.message || e.data?.message || e.message || 'Failed to save notes.',
+      message: e.data?.data?.message || e.data?.message || e.message,
     }
   } finally {
     saving.value = false
@@ -41,47 +49,47 @@ async function saveNotes() {
 
 <template>
   <section class="panel" aria-labelledby="debrief-heading">
-    <h2 id="debrief-heading" class="panel-title">Defensive Debrief &amp; Study Notes</h2>
+    <h2 id="debrief-heading" class="panel-title">{{ t('debrief.title') }}</h2>
 
     <div v-if="debrief" class="debrief-body">
       <div class="debrief-block">
-        <h3 class="sub-heading">Root Cause (Offensive View)</h3>
+        <h3 class="sub-heading">{{ t('debrief.rootCause') }}</h3>
         <p>{{ debrief.root_cause }}</p>
       </div>
       <div class="debrief-block">
-        <h3 class="sub-heading">Production Remediation (Defensive Fix)</h3>
+        <h3 class="sub-heading">{{ t('debrief.remediation') }}</h3>
         <p>{{ debrief.defensive_fix }}</p>
       </div>
       <div v-if="debrief.references.length > 0" class="debrief-block">
-        <h3 class="sub-heading">References</h3>
+        <h3 class="sub-heading">{{ t('debrief.references') }}</h3>
         <ul class="ref-list">
           <li v-for="refItem in debrief.references" :key="refItem">{{ refItem }}</li>
         </ul>
       </div>
     </div>
     <p v-else class="muted locked-note">
-      Solve the lab (or skip it) to unlock the root cause analysis and defensive production fix.
+      {{ t('debrief.locked') }}
     </p>
 
     <div class="notes-section">
-      <label for="lab-notes" class="sub-heading">Personal Markdown Notes (data/notes/{{ labId }}.md)</label>
+      <label for="lab-notes" class="sub-heading">{{ t('debrief.notesLabel', { id: labId }) }}</label>
       <textarea
         id="lab-notes"
         v-model="notesText"
         class="textarea"
-        placeholder="Record commands, payloads, and takeaways..."
+        :placeholder="t('debrief.notesPlaceholder')"
       />
       <div class="notes-actions">
         <button type="button" class="btn" :disabled="saving" @click="saveNotes">
-          {{ saving ? 'Saving...' : 'Save Notes' }}
+          {{ saving ? t('debrief.saving') : t('debrief.saveNotes') }}
         </button>
         <span
-          v-if="saveFeedback"
-          :class="['save-msg', saveFeedback.type === 'success' ? 'msg-ok' : 'msg-err']"
+          v-if="saveFeedbackState"
+          :class="['save-msg', saveFeedbackState.type === 'success' ? 'msg-ok' : 'msg-err']"
           role="status"
           aria-live="polite"
         >
-          {{ saveFeedback.text }}
+          {{ saveFeedbackText }}
         </span>
       </div>
     </div>

@@ -1,0 +1,89 @@
+{
+  "id": "011-linux-privesc-web-to-root",
+  "title": "Diagnostics Command Injection to Root",
+  "domain": "linux-privesc",
+  "level": 3,
+  "summary": "A network diagnostics microservice runs on 127.0.0.1:18011 as a low-privilege account inside its container. It exposes a hostname resolver endpoint and applies a character denylist to user input. Chain the command execution flaw with the container's privilege configuration to read /root/flag.txt.",
+  "objectives": [
+    "Map the diagnostics API and understand how the resolver executes lookups",
+    "Bypass the input denylist to run commands as the service account",
+    "Escalate from the service account to root inside the container and read /root/flag.txt"
+  ],
+  "targets": [
+    {
+      "service": "web",
+      "label": "Diagnostics Microservice",
+      "protocol": "http",
+      "port": 18011
+    }
+  ],
+  "flag_sha256": "0874c986632d9aa299c45379380745bc45d5b19f656d9c36fac2c462c76d6ff4",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Read GET / and try GET /api/dns?name=localhost. The response echoes stdout, stderr and the exit code, so it doubles as a command-output oracle. Probe which shell metacharacters the server rejects."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The denylist covers ; | & ` > < but not newlines, so a multi-line value runs extra commands. Once you have command execution, check id and sudo -l: a maintenance script is callable as root and is world-writable."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Send a name containing newlines: first rewrite /usr/local/bin/rotate.sh with python3 -c so it cats /root/flag.txt, then run sudo -n /usr/local/bin/rotate.sh. The last stdout line is the flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Send URL-encoded injection payloads and read the command output oracle.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "python3",
+      "binary": "python3",
+      "why": "URL-encode multi-line payloads and rewrite the writable maintenance script.",
+      "install_arch": "sudo pacman -S python"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The diagnostics endpoint interpolated user input into a shell command (shell=True) and relied on a character denylist that omitted newlines, giving command execution as the service account. Inside the container, sudoers granted that account passwordless root execution of a world-writable maintenance script, so overwriting the script completed the path to root.",
+    "defensive_fix": "Never pass user input through a shell: call the resolver with an argument vector and validate hostnames against a strict pattern. Enforce least privilege for service accounts, never grant sudo on files the service user can modify, keep scripts root-owned and non-writable (0755), and run containers with read-only root filesystems where practical.",
+    "references": [
+      "OWASP Command Injection",
+      "GTFOBins: sudo (writable script)",
+      "CWE-78: Improper Neutralization of Special Elements used in an OS Command",
+      "CIS Linux Benchmark: Ensure sudo commands use secure paths and least privilege"
+    ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Injeksi Perintah Layanan Diagnostik hingga Akses Root",
+      "summary": "Sebuah layanan mikro diagnostik jaringan berjalan di 127.0.0.1:18011 menggunakan akun berhak rendah di dalam container. Layanan ini memiliki endpoint pencari nama host yang membatasi karakter input dengan daftar larangan. Hubungkan kelemahan validasi perintah tersebut dengan konfigurasi hak istimewa di dalam container untuk membaca /root/flag.txt.",
+      "objectives": [
+        "Petakan API diagnostik dan pahami bagaimana endpoint resolver menjalankan pencarian",
+        "Identifikasi celah pada daftar larangan karakter untuk menjalankan perintah sebagai akun layanan",
+        "Audit konfigurasi hak istimewa container dari akun layanan menuju root dan baca /root/flag.txt"
+      ],
+      "target_labels": {
+        "web": "Layanan Mikro Diagnostik"
+      },
+      "hints": [
+        "Periksa GET / dan uji GET /api/dns?name=localhost. Responsnya menampilkan stdout, stderr, dan kode keluar proses. Uji karakter pemisah shell apa saja yang ditolak oleh filter server.",
+        "Daftar larangan menyaring tanda titik koma, pipa, ampersand, backtick, dan pengalihan, namun melewatkan karakter baris baru (newline). Setelah dapat menjalankan perintah, periksa id serta sudo -l untuk melihat skrip pemeliharaan yang dapat dijalankan sebagai root dan izin tulisnya.",
+        "Gunakan karakter baris baru yang di-URL-encode pada parameter name di /api/dns untuk memeriksa dan memperbarui skrip pemeliharaan /usr/local/bin/rotate.sh yang dapat ditulis, lalu jalankan skrip tersebut melalui sudo tanpa kata sandi untuk menampilkan isi /root/flag.txt."
+      ],
+      "tool_whys": {
+        "curl": "Mengirim parameter yang telah di-URL-encode dan membaca keluaran respons API.",
+        "python3": "Melakukan URL-encoding nilai multi-baris dan membantu pemrosesan respons."
+      },
+      "debrief": {
+        "root_cause": "Endpoint diagnostik menyisipkan input pengguna ke dalam perintah shell (shell=True) dengan daftar larangan karakter yang tidak mencakup baris baru. Di dalam container, aturan sudoers mengizinkan akun layanan menjalankan skrip pemeliharaan berizin tulis-semua (world-writable) sebagai root tanpa kata sandi.",
+        "defensive_fix": "Jangan pernah melewatkan input pengguna melalui shell: panggil proses dengan vektor argumen tanpa shell dan validasi nama host menggunakan pola ketat. Terapkan prinsip hak minimum bagi akun layanan, pastikan skrip yang dijalankan melalui sudo dimiliki oleh root dan tidak dapat dimodifikasi pengguna lain (0755), serta gunakan sistem berkas container baca-saja bila memungkinkan."
+      }
+    }
+  }
+}

@@ -68,5 +68,34 @@
       "PNG Specification Section 11.3.4: Textual Information (tEXt)",
       "NIST SP 800-86: Guide to Integrating Forensic Techniques into Incident Response"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Bundel Barang Bukti & Perubahan Metadata Gambar",
+      "summary": "Sebuah portal barang bukti insiden di port 18020 menyimpan arsip ZIP berisi tangkapan layar beserta manifes hash SHA-256 dasar. Verifikasi integritas arsip, pisahkan berkas gambar yang berubah, dan periksa chunk metadata PNG-nya untuk menemukan flag verifikasi.",
+      "objectives": [
+        "Telusuri portal barang bukti dan unduh bundel arsip insiden",
+        "Verifikasi berkas PNG di dalam arsip terhadap manifes SHA-256 untuk menemukan gambar yang berubah",
+        "Periksa chunk metadata tEXt pada berkas PNG tersebut dan dekode jejak audit yang tertanam"
+      ],
+      "target_labels": {
+        "portal": "Portal Barang Bukti Insiden"
+      },
+      "hints": [
+        "Akses http://127.0.0.1:18020/ untuk melihat indeks artefak JSON, kemudian unduh dan ekstrak bundel ZIP insiden.",
+        "Jalankan sha256sum -c manifest.sha256 di dalam folder hasil ekstraksi untuk mengidentifikasi berkas tangkapan PNG mana yang berbeda dari hash dasarnya.",
+        "Periksa chunk metadata pada berkas PNG yang tidak cocok menggunakan exiftool atau strings, temukan kolom Audit-Trace, lalu dekode nilainya dari Base64 untuk mendapatkan flag."
+      ],
+      "tool_whys": {
+        "curl": "Memanggil portal barang bukti lokal dan mengunduh artefak ZIP.",
+        "unzip": "Melihat daftar dan mengekstrak berkas di dalam bundel barang bukti ZIP.",
+        "sha256sum": "Memverifikasi berkas hasil ekstraksi terhadap manifest.sha256 untuk mendeteksi ketidakcocokan hash.",
+        "exiftool": "Memeriksa kolom metadata tEXt yang tertanam di dalam berkas PNG tanpa membuka editor gambar."
+      },
+      "debrief": {
+        "root_cause": "Pengumpul diagnostik otomatis menulis token jejak yang disandikan ke dalam chunk metadata tEXt PNG setelah hash dasar dicatat, sehingga meninggalkan data diagnostik sensitif di dalam header gambar arsip.",
+        "defensive_fix": "Bersihkan chunk metadata non-esensial (EXIF, tEXt, zTXt, iTXt) saat mengekspor artefak, wajibkan verifikasi manifes kriptografis pada pipeline arsip/CI, dan hindari menyimpan token sensitif di dalam metadata media."
+      }
+    }
   }
 }

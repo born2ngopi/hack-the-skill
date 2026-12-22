@@ -56,5 +56,32 @@
       "OWASP WSTG-CONF-04: Review Old Backup and Unreferenced Files for Sensitive Information",
       "OWASP WSTG-INFO-02: Fingerprint Web Server"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Kebocoran Header & Berkas Cadangan Tersembunyi",
+      "summary": "Sebuah layanan staging berjalan secara lokal di port 18001. Periksa respons HTTP-nya dan temukan berkas operasional yang tertinggal saat proses deployment.",
+      "objectives": [
+        "Periksa header respons HTTP mentah pada endpoint utama",
+        "Telusuri rute internal atau berkas cadangan yang terekspos oleh server web",
+        "Dapatkan flag verifikasi"
+      ],
+      "target_labels": {
+        "web": "Layanan Web Staging"
+      },
+      "hints": [
+        "Browser menyembunyikan header respons kustom secara bawaan. Ambil URL utama dengan curl -i atau curl -I dan periksa setiap baris header.",
+        "Perhatikan header X-Debug-Route yang menunjuk ke jalur konfigurasi internal. Periksa berkas atau ekstensi cadangan (.bak) yang mungkin berada di bawah awalan tersebut.",
+        "Akses berkas cadangan konfigurasi config.json.bak pada jalur internal yang tercantum di X-Debug-Route untuk membaca flag."
+      ],
+      "tool_whys": {
+        "curl": "Memeriksa baris status, header, dan isi respons HTTP mentah tanpa cache browser.",
+        "ffuf": "Melakukan enumerasi cepat pada rute dan ekstensi berkas untuk menemukan berkas cadangan yang tidak tertaut."
+      },
+      "debrief": {
+        "root_cause": "Server mengirimkan header rute internal (X-Debug-Route) pada respons dan menyajikan berkas cadangan sisa deployment (config.json.bak) langsung dari direktori web publik.",
+        "defensive_fix": "Hapus header debug atau internal di lapisan reverse proxy atau middleware, simpan berkas konfigurasi di luar web root statis, dan tolak akses ke ekstensi cadangan (.bak, .orig, .swp) pada aturan server web."
+      }
+    }
   }
 }

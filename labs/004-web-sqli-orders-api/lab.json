@@ -63,5 +63,33 @@
       "OWASP WSTG-INPV-05: Testing for SQL Injection",
       "CWE-89: Improper Neutralization of Special Elements used in an SQL Command"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Filter Pencarian Pesanan & Injeksi SQL UNION",
+      "summary": "Sebuah API pelaporan pesanan (Python + SQLite) berjalan di 127.0.0.1:18004. Masuk menggunakan akun demo (username: guest, password: guest123) pada POST /api/login untuk mendapatkan Bearer token, lalu audit filter GET /api/orders?status=.... Temukan token API admin dan tukarkan pada GET /api/admin/flag.",
+      "objectives": [
+        "Masuk sebagai guest melalui POST /api/login dan gunakan token pada GET /api/orders",
+        "Identifikasi celah injeksi pada parameter kueri status (berbasis UNION)",
+        "Temukan token API admin dan gunakan pada endpoint /api/admin/flag"
+      ],
+      "target_labels": {
+        "api": "API Pelaporan Pesanan"
+      },
+      "hints": [
+        "Masuk di POST /api/login menggunakan akun guest dan kirim token sebagai Authorization: Bearer pada GET /api/orders?status=paid. Uji bagaimana parameter status merespons karakter tanda kutip tunggal.",
+        "Parameter status digabungkan langsung ke string SQL sementara user_id memakai parameter terikat. Kueri mengembalikan empat kolom (id, status, total_cents, created_at), sehingga klausa UNION empat kolom dapat membaca tabel users.",
+        "Ambil kolom api_token milik akun ber-role admin dari tabel users melalui kueri empat kolom yang di-URL-encode, lalu kirimkan nilainya pada header X-Admin-Token ke GET /api/admin/flag."
+      ],
+      "tool_whys": {
+        "curl": "Mengirim permintaan terautentikasi dengan parameter kueri yang telah di-URL-encode.",
+        "python3": "Melakukan URL-encoding parameter dan mengurai respons JSON menggunakan pustaka standar.",
+        "jq": "Mengekstrak token serta kolom pesanan dari respons JSON di terminal."
+      },
+      "debrief": {
+        "root_cause": "Filter status pada GET /api/orders dibuat dengan menggabungkan input pengguna langsung ke pernyataan SQL (tanpa parameterized query), serta mengembalikan pesan galat mentah SQLite ke klien. Akibatnya, tabel users beserta token API admin dapat dibaca dan dipakai mengakses /api/admin/flag.",
+        "defensive_fix": "Gunakan parameter terikat (bound parameters) atau query builder ORM untuk setiap nilai dari pengguna, kembalikan pesan galat generik ke klien sambil mencatat galat SQL di sisi server, simpan token admin dalam bentuk hash pada tabel terpisah dengan hak akses basis data minimum, serta pantau galat kueri berulang."
+      }
+    }
   }
 }

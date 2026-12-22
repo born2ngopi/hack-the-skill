@@ -57,5 +57,32 @@
       "OWASP SSRF Prevention Cheat Sheet",
       "CWE-918: Server-Side Request Forgery (SSRF)"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "SSRF Proxy Pratinjau ke Layanan Penagihan Internal",
+      "summary": "Sebuah API jembatan dukungan di 127.0.0.1:18010 menyediakan endpoint pratinjau URL yang mengambil konten jarak jauh dari sisi server. Layanan kedua hanya dapat dijangkau dari dalam jaringan privat lab. Periksa status serta perilaku pratinjau API tersebut untuk menjangkau layanan internal.",
+      "objectives": [
+        "Periksa GET /api/status dan perilaku endpoint GET /api/preview?url=...",
+        "Analisis mengapa daftar larangan (denylist) URL gagal melindungi layanan upstream internal",
+        "Gunakan permintaan sisi server untuk mengambil flag dari layanan penagihan internal"
+      ],
+      "target_labels": {
+        "api": "API Jembatan Dukungan"
+      },
+      "hints": [
+        "Mulai dari GET / dan GET /api/status untuk mempelajari topologi layanan serta dependensinya, lalu panggil GET /api/preview?url=http://example.com untuk melihat struktur respons pratinjau.",
+        "Proxy menolak URL yang memuat pola loopback atau link-local, tetapi tidak membatasi nama host internal pada jaringan Docker privat. Bandingkan pola yang diblokir dengan alamat upstream yang terlihat pada /api/status.",
+        "Kirim permintaan ke GET /api/preview dengan parameter url menunjuk ke jalur /internal/flag pada layanan billing:8080, lalu baca nilai flag dari bidang body pada respons JSON."
+      ],
+      "tool_whys": {
+        "curl": "Memeriksa endpoint status dan mengirim URL target yang di-encode ke proxy pratinjau.",
+        "jq": "Mengurai respons JSON bersarang yang dikembalikan oleh proxy pratinjau."
+      },
+      "debrief": {
+        "root_cause": "Endpoint pratinjau mengambil URL bebas dari pengguna di sisi server dan hanya mengandalkan daftar larangan substring untuk alamat loopback serta metadata. Nama host internal pada jaringan privat Docker (billing:8080) tidak tercakup sehingga proxy dapat dipakai membaca endpoint internal.",
+        "defensive_fix": "Jangan biarkan pengguna menentukan host tujuan keluar secara bebas. Gunakan daftar izin (allowlist) eksplisit untuk skema, nama host, dan port, lakukan resolusi DNS lalu tolak rentang IP privat/loopback/link-local (termasuk saat redirect), batasi lalu lintas keluar dengan kebijakan jaringan, dan lindungi endpoint internal dengan autentikasi."
+      }
+    }
   }
 }

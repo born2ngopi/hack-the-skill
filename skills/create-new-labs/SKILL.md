@@ -41,6 +41,7 @@ Use this skill whenever the user asks to create a new cybersecurity practice lab
    - Ensure `hints` has exactly 3 sequential tiers: `1 (Nudge)`, `2 (Direction)`, `3 (Method)`.
    - Ensure `tools[]` lists real Arch Linux install commands (`install_arch`) and valid `binary` names (`^[a-zA-Z0-9._-]+$`).
    - Ensure `debrief` explains the backend `root_cause` and concrete production `defensive_fix`.
+   - Include an `i18n.id` Bahasa Indonesia translation block (`title`, `summary`, `objectives`, `target_labels`, `hints`, `tool_whys`, `debrief`) in `lab.json` so learners can practice in either English or Bahasa Indonesia.
    - For SSH-based labs, include a low-privilege `learner_ed25519` keypair so `verify-lab.ts` automatically copies it into the isolated test directory as `$SSH_KEY_PATH` (`0600`).
    - For `forensics-crypto` labs, serve downloadable evidence artifacts (`.zip`, `.png`, hash manifests, diagnostic dumps) from a lightweight local HTTP service on `127.0.0.1:18xxx` and declare standard host analysis utilities (`unzip`, `file`, `exiftool`, `strings`, `sha256sum`, `python3`) in `tools[]`.
 3. **Mandatory Validation Gate:**

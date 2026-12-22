@@ -1,0 +1,88 @@
+{
+  "id": "014-network-tcp-configd",
+  "title": "Line Protocol Configuration Daemon",
+  "domain": "network-services",
+  "level": 1,
+  "summary": "A non-HTTP configuration daemon listens on 127.0.0.1:18014 and speaks a small line-based protocol. Interact with it using a raw TCP client, learn the command set, enumerate the configuration store, and satisfy the daemon's protection for the verification key.",
+  "objectives": [
+    "Connect to the TCP service and discover the supported commands",
+    "Enumerate the configuration keys and read the unprotected bootstrap entry",
+    "Authenticate with the discovered credential and read the protected flag"
+  ],
+  "targets": [
+    {
+      "service": "configd",
+      "label": "Configuration Daemon",
+      "protocol": "tcp",
+      "port": 18014
+    }
+  ],
+  "flag_sha256": "c99df6db8caca630df5165fdb247e6f615f0ea8de555d822fd447c239b0676ae",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Connect with nc 127.0.0.1 18014 (or telnet). Read the banner, type HELP, then LIST to see the available configuration keys."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "GET bootstrap is not protected and returns JSON that includes an admin_token. The verification_flag key answers ERR auth required until you present a token."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Run AUTH <admin_token from GET bootstrap>, then GET verification_flag to read the flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "netcat",
+      "binary": "nc",
+      "why": "Speak the line-based TCP protocol interactively.",
+      "install_arch": "sudo pacman -S openbsd-netcat"
+    },
+    {
+      "name": "nmap",
+      "binary": "nmap",
+      "why": "Confirm the TCP service and its banner on the target port.",
+      "install_arch": "sudo pacman -S nmap"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The configuration daemon exposed its command set and an unauthenticated bootstrap record containing the administrative token over a plaintext TCP port published on the host. Anyone who could reach the port could read the token and then unlock protected configuration values.",
+    "defensive_fix": "Require authentication before any command that reveals configuration metadata, keep bootstrap credentials out of the service's readable store, bind management daemons to an internal network only, and use TLS or a local Unix socket instead of a plaintext host-published TCP port.",
+    "references": [
+      "CWE-306: Missing Authentication for Critical Function",
+      "CWE-319: Cleartext Transmission of Sensitive Information",
+      "OWASP WSTG-CONF-06: Test Network Services"
+    ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Daemon Konfigurasi Berprotokol Baris Teks TCP",
+      "summary": "Sebuah daemon konfigurasi non-HTTP mendengarkan di 127.0.0.1:18014 dan menggunakan protokol berbasis baris teks sederhana. Berinteraksilah menggunakan klien TCP mentah, pelajari daftar perintahnya, periksa ruang kunci konfigurasi, dan penuhi persyaratan autentikasi daemon untuk membaca kunci verifikasi.",
+      "objectives": [
+        "Terhubung ke layanan TCP dan temukan daftar perintah yang didukung",
+        "Daftar kunci konfigurasi dan baca entri bootstrap yang tidak dilindungi",
+        "Autentikasi menggunakan kredensial yang ditemukan lalu baca flag yang dilindungi"
+      ],
+      "target_labels": {
+        "configd": "Daemon Konfigurasi"
+      },
+      "hints": [
+        "Sambungkan menggunakan nc 127.0.0.1 18014 (atau telnet). Baca banner awal, ketik HELP, kemudian jalankan LIST untuk melihat kunci konfigurasi yang tersedia.",
+        "Perintah GET bootstrap dapat diakses tanpa autentikasi dan mengembalikan JSON yang memuat admin_token, sedangkan kunci verification_flag menolak akses sebelum autentikasi dilakukan.",
+        "Jalankan perintah AUTH menggunakan nilai admin_token dari entri bootstrap, lalu jalankan GET verification_flag untuk membaca flag."
+      ],
+      "tool_whys": {
+        "nc": "Berinteraksi langsung dengan protokol TCP berbasis baris teks.",
+        "nmap": "Memastikan layanan TCP dan membaca banner pada port target."
+      },
+      "debrief": {
+        "root_cause": "Daemon konfigurasi mengekspos daftar perintah serta rekaman bootstrap tanpa autentikasi yang menyimpan token administratif melalui port TCP teks polos di host. Siapa pun yang dapat menjangkau port tersebut dapat membaca token lalu membuka kunci konfigurasi yang dilindungi.",
+        "defensive_fix": "Wajibkan autentikasi sebelum mengizinkan perintah apa pun yang menampilkan metadata konfigurasi, pisahkan kredensial bootstrap dari penyimpanan yang dapat dibaca layanan, ikat daemon manajemen hanya pada jaringan internal, dan gunakan TLS atau soket Unix lokal."
+      }
+    }
+  }
+}

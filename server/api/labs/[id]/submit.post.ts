@@ -1,11 +1,14 @@
 import crypto from 'node:crypto'
 import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
+import { localizeLab } from '../../../../shared/labContract'
 import type { SubmitFlagResponse } from '../../../../shared/apiTypes'
 import { loadLabById } from '../../../utils/labLoader'
+import { resolveEventLocale } from '../../../utils/locale'
 import { progressStore } from '../../../utils/progressStore'
 
 export default defineEventHandler(async (event): Promise<SubmitFlagResponse> => {
-  const lab = loadLabById(getRouterParam(event, 'id'))
+  const locale = resolveEventLocale(event)
+  const lab = localizeLab(loadLabById(getRouterParam(event, 'id')), locale)
   const body = (await readBody(event)) as { flag?: unknown } | null
   const rawFlag = typeof body?.flag === 'string' ? body.flag.trim() : ''
 

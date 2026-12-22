@@ -57,5 +57,32 @@
       "CWE-250: Execution with Unnecessary Privileges",
       "CIS Linux Benchmark: Ensure no unexpected SUID/SGID binaries exist"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Eskalasi Hak Akses melalui Interpreter SUID Tak Terduga",
+      "summary": "Anda memiliki akses SSH sebagai pengguna berhak rendah 'learner' (password: learner123, atau kunci labs/008-linux-privesc-suid-python/learner_ed25519) di 127.0.0.1:18008. Periksa konfigurasi izin biner di dalam container di luar sudo, lalu baca berkas /root/flag.txt.",
+      "objectives": [
+        "Terhubung melalui SSH sebagai learner di 127.0.0.1:18008",
+        "Periksa bit izin khusus sistem berkas (SUID/SGID) dan kapabilitas di dalam container",
+        "Manfaatkan biner berizin SUID yang salah konfigurasi untuk membaca /root/flag.txt"
+      ],
+      "target_labels": {
+        "ssh": "Target SSH Container"
+      },
+      "hints": [
+        "Masuk melalui SSH ke port 18008 sebagai learner@127.0.0.1 (password: learner123), kemudian cari biner yang memiliki bit izin SUID menggunakan find / -perm -4000 -type f 2>/dev/null.",
+        "Bandingkan daftar biner SUID yang ditemukan dengan referensi GTFOBins. Terdapat satu interpreter bahasa pemrograman yang semestinya tidak memiliki bit SUID. Perhatikan bahwa /bin/sh melepaskan hak efektif sehingga lebih efektif membaca berkas langsung dari dalam interpreter.",
+        "Biner python3.12 memiliki bit SUID root. Atur UID efektif ke 0 melalui modul os di Python lalu baca isi /root/flag.txt secara langsung."
+      ],
+      "tool_whys": {
+        "ssh": "Terhubung ke shell container berhak rendah melalui port loopback 18008.",
+        "find": "Menelusuri biner SUID dan SGID dari dalam shell container."
+      },
+      "debrief": {
+        "root_cause": "Sebuah interpreter runtime bahasa pemrograman (python3.12) dibiarkan memiliki bit SUID root saat pembuatan image. Karena interpreter tidak melepaskan hak efektif root, pengguna lokal mana pun dapat menjalankan kode dengan hak root dan membaca berkas terlindungi.",
+        "defensive_fix": "Jangan pernah menetapkan bit SUID pada interpreter, shell, atau utilitas serbaguna; audit image container di pipeline CI untuk menggagalkan build jika ditemukan berkas SUID/SGID tak terduga. Gunakan kapabilitas terbatas atau layanan pembantu sempit milik root, serta batasi akses direktori /root hanya untuk root."
+      }
+    }
   }
 }

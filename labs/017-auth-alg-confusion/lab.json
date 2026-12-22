@@ -1,0 +1,95 @@
+{
+  "id": "017-auth-alg-confusion",
+  "title": "JWT Algorithm Confusion RS256 to HS256",
+  "domain": "auth-access-control",
+  "level": 2,
+  "summary": "A partner gateway on 127.0.0.1:18017 issues RS256 JWTs and publishes its RSA public key at GET /public.pem. A demo account is available at POST /api/login (username: guest, password: guest123). Audit every accepted algorithm in the token verifier and forge a token for GET /api/admin/flag.",
+  "objectives": [
+    "Inspect the login token header and payload and locate the published verification key",
+    "Identify the algorithm-handling flaw in the verifier's key usage",
+    "Forge an admin token without the private key and call /api/admin/flag"
+  ],
+  "targets": [
+    {
+      "service": "api",
+      "label": "Partner Gateway API",
+      "protocol": "http",
+      "port": 18017
+    }
+  ],
+  "flag_sha256": "5b0ea5a81327e59650746a9d2fc86559f938c0a9fef529856254dfa278ffcce6",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Log in with guest/guest123 and inspect the JWT header and payload. The gateway also serves its RSA public key at GET /public.pem. Think about what happens if the verifier also accepts a symmetric algorithm."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The verifier checks header.alg and accepts both RS256 and HS256. In the HS256 branch it uses the RSA public key material as the HMAC secret instead of rejecting the algorithm mismatch."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Download /public.pem. Build an HS256 JWT with payload {\"sub\":1,\"username\":\"admin\",\"role\":\"admin\"} and sign it with HMAC-SHA256 using the exact bytes of the public key as the secret. Send it as a Bearer token to GET /api/admin/flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Log in, download the public key and call the admin endpoint with a forged token.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "python3",
+      "binary": "python3",
+      "why": "Build and HMAC-sign the HS256 token using standard library modules.",
+      "install_arch": "sudo pacman -S python"
+    },
+    {
+      "name": "jq",
+      "binary": "jq",
+      "why": "Extract the login token and flag from JSON responses.",
+      "install_arch": "sudo pacman -S jq"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The gateway's custom verifier selected the cryptographic algorithm from the attacker-controlled JWT header and allowed both RS256 and HS256. In the HS256 branch it used the public RSA key as the HMAC secret, letting anyone who downloaded /public.pem sign a valid admin token.",
+    "defensive_fix": "Pin the expected algorithm and key type per endpoint and never derive one from the token header. Use a maintained JWT library with an explicit algorithm allowlist, verify that the key is of the expected type (never use a public key as an HMAC secret), and rotate or scope published keys.",
+    "references": [
+      "OWASP JWT Cheat Sheet: Algorithm Confusion",
+      "CWE-347: Improper Verification of Cryptographic Signature",
+      "CWE-757: Selection of Less-Secure Algorithm During Negotiation"
+    ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Kebingungan Algoritma JWT dari RS256 ke HS256",
+      "summary": "Sebuah gateway mitra di 127.0.0.1:18017 menerbitkan token JWT RS256 dan mempublikasikan kunci publik RSA di GET /public.pem. Akun demo tersedia di POST /api/login (username: guest, password: guest123). Audit algoritma yang diterima oleh verifikator token untuk mengakses GET /api/admin/flag.",
+      "objectives": [
+        "Periksa header serta payload token login dan temukan kunci publik verifikasi yang dipublikasikan",
+        "Identifikasi celah penanganan algoritma pada penggunaan kunci verifikator",
+        "Susun token admin yang valid tanpa kunci privat dan panggil /api/admin/flag"
+      ],
+      "target_labels": {
+        "api": "API Gateway Mitra"
+      },
+      "hints": [
+        "Masuk menggunakan akun guest/guest123 lalu periksa header serta payload JWT. Gateway juga menyajikan kunci publik RSA di GET /public.pem. Pertimbangkan apa yang terjadi bila verifikator juga mengizinkan algoritma simetris.",
+        "Verifikator membaca header.alg dan menerima baik RS256 maupun HS256. Pada cabang HS256, server menggunakan byte kunci publik RSA tersebut sebagai rahasia HMAC alih-alih menolak ketidakcocokan tipe kunci.",
+        "Unduh /public.pem, bentuk token JWT beralgoritma HS256 dengan peran admin yang ditandatangani menggunakan byte persis dari kunci publik tersebut sebagai rahasia HMAC-SHA256, lalu kirim sebagai Bearer token ke GET /api/admin/flag."
+      ],
+      "tool_whys": {
+        "curl": "Melakukan login, mengunduh kunci publik, dan memanggil endpoint admin.",
+        "python3": "Menyusun dan menandatangani token HS256 menggunakan modul pustaka standar.",
+        "jq": "Mengekstrak token login dan nilai flag dari respons JSON."
+      },
+      "debrief": {
+        "root_cause": "Verifikator kustom gateway memilih algoritma kriptografi dari header JWT milik klien serta mengizinkan RS256 dan HS256 sekaligus. Pada cabang HS256, kunci publik RSA dipakai sebagai rahasia HMAC sehingga siapa pun yang mengunduh /public.pem dapat menandatangani token admin yang diterima server.",
+        "defensive_fix": "Kunci algoritma dan tipe kunci yang diharapkan secara eksplisit di sisi server dan jangan pernah menurunkannya dari header token. Gunakan pustaka JWT terawat dengan daftar izin algoritma tunggal serta pastikan kunci publik asimetris tidak pernah diterima sebagai kunci rahasia HMAC."
+      }
+    }
+  }
+}

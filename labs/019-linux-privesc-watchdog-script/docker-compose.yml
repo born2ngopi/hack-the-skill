@@ -1,0 +1,16 @@
+services:
+  ssh:
+    build: .
+    ports:
+      - "127.0.0.1:18019:22"
+    mem_limit: 256m
+    pids_limit: 128
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD-SHELL", "ss -tln | grep -q ':22 '"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    labels:
+      hts.managed: "true"
+      hts.lab_id: "019-linux-privesc-watchdog-script"

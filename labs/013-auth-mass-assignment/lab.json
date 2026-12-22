@@ -1,0 +1,88 @@
+{
+  "id": "013-auth-mass-assignment",
+  "title": "Profile Update Mass Assignment",
+  "domain": "auth-access-control",
+  "level": 1,
+  "summary": "A team workspace API is running on 127.0.0.1:18013. It supports self-service registration, profile reads and profile updates, plus an admin-only flag endpoint. Register an account, audit how the profile update handles request fields, and reach the admin endpoint.",
+  "objectives": [
+    "Register an account and inspect the returned user object",
+    "Audit PATCH /api/profile for fields that should not be client-writable",
+    "Escalate the account to an administrative role and call /api/admin/flag"
+  ],
+  "targets": [
+    {
+      "service": "api",
+      "label": "Team Workspace API",
+      "protocol": "http",
+      "port": 18013
+    }
+  ],
+  "flag_sha256": "dff53a137cef3ffb358ccda43f265559e1749f6086c0da9b96766f018345949c",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Register with POST /api/register {\"username\":\"tester\",\"password\":\"tester123\"} and keep the token. Read GET /api/profile, then look at what PATCH /api/profile accepts beyond display fields."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The update handler only blocks id and username before merging the rest of the JSON body into the stored user object. The user object also contains a role field."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Send PATCH /api/profile with {\"role\":\"admin\"} and your Bearer token, then request GET /api/admin/flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Register, update the profile and call authenticated endpoints with JSON bodies.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "jq",
+      "binary": "jq",
+      "why": "Extract tokens and inspect user objects from JSON responses.",
+      "install_arch": "sudo pacman -S jq"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The profile update merged the entire client-supplied JSON body into the persisted user record (Object.assign) while only excluding id and username. The role attribute therefore became client-writable, enabling privilege escalation from member to admin.",
+    "defensive_fix": "Bind only explicit, server-validated DTO fields for each operation (display name, locale, avatar), never mass-assign request bodies onto persistence models. Enforce role changes through a dedicated administrative endpoint with authorization checks, and use allowlist-based serializers.",
+    "references": [
+      "OWASP API3:2023 Broken Object Property Level Authorization",
+      "OWASP Mass Assignment Cheat Sheet",
+      "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+    ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Mass Assignment pada Pembaruan Profil",
+      "summary": "Sebuah API ruang kerja tim berjalan di 127.0.0.1:18013. Layanan ini mendukung pendaftaran mandiri, pembacaan profil, pembaruan profil, serta endpoint flag khusus admin. Daftarkan akun baru, audit bagaimana pembaruan profil memproses kolom permintaan, dan capai endpoint admin.",
+      "objectives": [
+        "Daftarkan akun dan periksa struktur objek pengguna yang dikembalikan",
+        "Audit endpoint PATCH /api/profile terhadap atribut yang semestinya tidak dapat diubah klien",
+        "Naikkan peran akun menjadi admin dan panggil /api/admin/flag"
+      ],
+      "target_labels": {
+        "api": "API Ruang Kerja Tim"
+      },
+      "hints": [
+        "Daftar akun melalui POST /api/register dengan username dan password pilihan Anda lalu simpan tokennya. Baca GET /api/profile dan amati semua kolom pada objek pengguna.",
+        "Handler pembaruan pada PATCH /api/profile hanya menyaring kolom id dan username sebelum menggabungkan sisa isi JSON ke data pengguna, termasuk kolom role.",
+        "Kirim permintaan PATCH /api/profile berisi perubahan kolom role menjadi admin beserta Bearer token Anda, lalu akses GET /api/admin/flag."
+      ],
+      "tool_whys": {
+        "curl": "Mendaftarkan akun, memperbarui profil, dan memanggil endpoint terautentikasi dengan body JSON.",
+        "jq": "Mengekstrak token dan memeriksa objek pengguna dari respons JSON."
+      },
+      "debrief": {
+        "root_cause": "Handler pembaruan profil menggabungkan seluruh body JSON dari klien langsung ke rekaman pengguna yang disimpan (Object.assign) dengan hanya mengecualikan id dan username. Akibatnya atribut role ikut dapat dimodifikasi oleh klien untuk menaikkan hak akses menjadi admin.",
+        "defensive_fix": "Ikat hanya kolom DTO eksplisit yang divalidasi server untuk setiap operasi (seperti nama tampilan, bahasa, atau avatar), jangan pernah menggabungkan body permintaan secara massal ke model penyimpanan. Kelola perubahan peran hanya melalui endpoint administratif khusus dengan pemeriksaan otorisasi ketat."
+      }
+    }
+  }
+}

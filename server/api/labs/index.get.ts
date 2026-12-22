@@ -3,12 +3,14 @@ import {
   LAB_DOMAINS,
   LAB_LEVELS,
   deriveTargetEntrypoint,
+  localizeLab,
   type LabDomain,
   type LabLevel,
 } from '../../../shared/labContract'
 import type { ActiveLabInfo, DomainMatrix, LabSummaryItem, LabsIndexResponse } from '../../../shared/apiTypes'
 import { aggregateContainerState, dockerManager } from '../../utils/dockerManager'
 import { discoverLabs } from '../../utils/labLoader'
+import { resolveEventLocale } from '../../utils/locale'
 import { progressStore } from '../../utils/progressStore'
 
 function createEmptyMatrix(): DomainMatrix {
@@ -22,7 +24,8 @@ function createEmptyMatrix(): DomainMatrix {
   return matrix
 }
 
-export default defineEventHandler(async (): Promise<LabsIndexResponse> => {
+export default defineEventHandler(async (event): Promise<LabsIndexResponse> => {
+  const locale = resolveEventLocale(event)
   const discovered = discoverLabs()
   const progressMap = progressStore.readAll()
   const { containers, error: dockerError } = await dockerManager.listManagedContainers()
@@ -30,7 +33,8 @@ export default defineEventHandler(async (): Promise<LabsIndexResponse> => {
   const matrix = createEmptyMatrix()
   let activeLab: ActiveLabInfo | null = null
 
-  const labs: LabSummaryItem[] = discovered.map((lab) => {
+  const labs: LabSummaryItem[] = discovered.map((rawLab) => {
+    const lab = localizeLab(rawLab, locale)
     const progress = progressStore.getOrDefault(lab, progressMap)
     const labContainers = containers.filter((c) => c.labId === lab.id)
     const runtimeState = dockerError ? 'idle' : aggregateContainerState(labContainers)

@@ -17,12 +17,13 @@ const unlocking = ref(false)
 const skipping = ref(false)
 const confirmSkip = ref(false)
 const hintError = ref('')
+const { locale, t, hintTierLabel } = useLocale()
 
 const nextTier = computed(() => (props.hintsUsed < props.totalHints ? props.hintsUsed + 1 : null))
 const nextTierLabel = computed(() => {
-  if (nextTier.value === 1) return 'Tier 1: Nudge'
-  if (nextTier.value === 2) return 'Tier 2: Direction'
-  if (nextTier.value === 3) return 'Tier 3: Method'
+  if (nextTier.value === 1) return t('hints.tierHeading', { tier: 1, label: hintTierLabel('Nudge') })
+  if (nextTier.value === 2) return t('hints.tierHeading', { tier: 2, label: hintTierLabel('Direction') })
+  if (nextTier.value === 3) return t('hints.tierHeading', { tier: 3, label: hintTierLabel('Method') })
   return ''
 })
 
@@ -31,11 +32,14 @@ async function unlockNextHint() {
   unlocking.value = true
   hintError.value = ''
   try {
-    await $fetch(`/api/labs/${props.labId}/hints/${nextTier.value}`, { method: 'POST' })
+    await $fetch(`/api/labs/${props.labId}/hints/${nextTier.value}`, {
+      method: 'POST',
+      query: { lang: locale.value },
+    })
     emit('updated')
   } catch (err: unknown) {
     const e = err as { data?: { data?: { message?: string }; message?: string }; message?: string }
-    hintError.value = e.data?.data?.message || e.data?.message || e.message || 'Failed to unlock hint.'
+    hintError.value = e.data?.data?.message || e.data?.message || e.message || t('hints.unlockFailed')
   } finally {
     unlocking.value = false
   }
@@ -45,12 +49,15 @@ async function skipLab() {
   skipping.value = true
   hintError.value = ''
   try {
-    await $fetch(`/api/labs/${props.labId}/skip`, { method: 'POST' })
+    await $fetch(`/api/labs/${props.labId}/skip`, {
+      method: 'POST',
+      query: { lang: locale.value },
+    })
     confirmSkip.value = false
     emit('updated')
   } catch (err: unknown) {
     const e = err as { data?: { data?: { message?: string }; message?: string }; message?: string }
-    hintError.value = e.data?.data?.message || e.data?.message || e.message || 'Failed to skip lab.'
+    hintError.value = e.data?.data?.message || e.data?.message || e.message || t('hints.skipFailed')
   } finally {
     skipping.value = false
   }
@@ -60,17 +67,19 @@ async function skipLab() {
 <template>
   <section class="panel" aria-labelledby="hints-heading">
     <div class="hint-head">
-      <h2 id="hints-heading" class="panel-title">Progressive Hint Ladder</h2>
+      <h2 id="hints-heading" class="panel-title">{{ t('hints.title') }}</h2>
       <span class="mono muted">{{ hintsUsed }}/{{ totalHints }}</span>
     </div>
 
     <div v-if="hints.length === 0" class="muted empty-hints">
-      No hints unlocked yet. Unlock Tier 1 only if you get stuck.
+      {{ t('hints.empty') }}
     </div>
 
     <ol v-else class="hint-list">
       <li v-for="hint in hints" :key="hint.tier" class="hint-card">
-        <div class="hint-tier mono">Tier {{ hint.tier }}: {{ hint.label }}</div>
+        <div class="hint-tier mono">
+          {{ t('hints.tierHeading', { tier: hint.tier, label: hintTierLabel(hint.label) }) }}
+        </div>
         <p class="hint-text">{{ hint.text }}</p>
       </li>
     </ol>
@@ -83,7 +92,7 @@ async function skipLab() {
         :disabled="unlocking"
         @click="unlockNextHint"
       >
-        {{ unlocking ? 'Unlocking...' : `Unlock ${nextTierLabel}` }}
+        {{ unlocking ? t('hints.unlocking') : t('hints.unlockBtn', { tierLabel: nextTierLabel }) }}
       </button>
 
       <template v-if="status !== 'solved' && status !== 'skipped'">
@@ -93,14 +102,14 @@ async function skipLab() {
           class="btn btn-sm"
           @click="confirmSkip = true"
         >
-          Skip &amp; Reveal Debrief
+          {{ t('hints.skipAndReveal') }}
         </button>
         <div v-else class="confirm-row">
-          <span class="muted">Mark skipped and reveal debrief?</span>
+          <span class="muted">{{ t('hints.confirmPrompt') }}</span>
           <button type="button" class="btn btn-danger btn-sm" :disabled="skipping" @click="skipLab">
-            {{ skipping ? 'Skipping...' : 'Confirm Skip' }}
+            {{ skipping ? t('hints.skipping') : t('hints.confirmSkip') }}
           </button>
-          <button type="button" class="btn btn-sm" @click="confirmSkip = false">Cancel</button>
+          <button type="button" class="btn btn-sm" @click="confirmSkip = false">{{ t('hints.cancel') }}</button>
         </div>
       </template>
     </div>

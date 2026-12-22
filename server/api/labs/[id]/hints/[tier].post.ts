@@ -1,9 +1,12 @@
 import { createError, defineEventHandler, getRouterParam } from 'h3'
+import { localizeLab } from '../../../../../shared/labContract'
 import { loadLabById } from '../../../../utils/labLoader'
+import { resolveEventLocale } from '../../../../utils/locale'
 import { progressStore } from '../../../../utils/progressStore'
 
 export default defineEventHandler(async (event) => {
-  const lab = loadLabById(getRouterParam(event, 'id'))
+  const locale = resolveEventLocale(event)
+  const lab = localizeLab(loadLabById(getRouterParam(event, 'id')), locale)
   const tierNum = Number(getRouterParam(event, 'tier'))
 
   if (!Number.isInteger(tierNum) || tierNum < 1 || tierNum > 3) {

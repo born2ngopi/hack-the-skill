@@ -1,0 +1,95 @@
+{
+  "id": "015-web-blind-sqli",
+  "title": "Boolean Blind SQL Injection in Customer Lookup",
+  "domain": "web-exploitation",
+  "level": 2,
+  "summary": "A customer lookup service runs on 127.0.0.1:18015. The lookup endpoint returns only a boolean registered/not-registered answer and suppresses database errors. Exploit the unsanitized email filter with boolean logic to extract a protected value from another table.",
+  "objectives": [
+    "Probe GET /api/lookup?email=... and confirm it acts as a true/false oracle",
+    "Craft boolean SQL conditions that read data from another table without visible output",
+    "Extract the verification flag character by character and recover it"
+  ],
+  "targets": [
+    {
+      "service": "api",
+      "label": "Customer Lookup API",
+      "protocol": "http",
+      "port": 18015
+    }
+  ],
+  "flag_sha256": "96d1ab707a7b67d2cd1fd9d5a5f4c6d7ee0be7c18fae24993fe9a0fdc3861691",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Compare GET /api/lookup?email=alice@example.com with an unknown address. Then try a payload like nobody@example.com' OR 1=1 -- and see how the registered field changes. Errors are hidden, so treat the endpoint as an oracle."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The email value is concatenated into a COUNT(*) query. Use boolean subqueries, for example OR (SELECT value FROM settings WHERE key='verification_flag') LIKE 'a%', and binary-search character codes with substr() and unicode()."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Automate the oracle: for each position, binary-search unicode(substr((SELECT value FROM settings WHERE key='verification_flag'),pos,1)) between 32 and 126. The concatenated characters are the flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Send URL-encoded boolean payloads and inspect the oracle response.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "python3",
+      "binary": "python3",
+      "why": "Automate the binary search over character codes with the standard library.",
+      "install_arch": "sudo pacman -S python"
+    },
+    {
+      "name": "sqlmap",
+      "binary": "sqlmap",
+      "why": "Optional automation for blind boolean injection once the parameter is identified.",
+      "install_arch": "sudo pacman -S sqlmap"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The lookup query concatenated the email parameter directly into SQL, and the handler returned only a boolean while swallowing database errors. That turned the endpoint into a reliable blind boolean oracle, allowing arbitrary data in other tables to be extracted one character at a time.",
+    "defensive_fix": "Use bound parameters for every query value, apply a strict email format allowlist before querying, return uniform responses with server-side error logging only, and monitor for repeated boolean-probing patterns. Keep sensitive values out of the application's main database or restrict them with least-privilege database roles.",
+    "references": [
+      "OWASP WSTG-INPV-05: Testing for SQL Injection (Blind)",
+      "OWASP SQL Injection Prevention Cheat Sheet",
+      "CWE-89: Improper Neutralization of Special Elements used in an SQL Command"
+    ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Boolean Blind SQL Injection pada Pencarian Pelanggan",
+      "summary": "Sebuah layanan pencarian pelanggan berjalan di 127.0.0.1:18015. Endpoint pencarian hanya mengembalikan status boolean terdaftar atau tidak terdaftar serta menyembunyikan pesan galat basis data. Analisis filter email yang tidak menggunakan parameter terikat dengan logika boolean untuk membaca nilai terlindungi dari tabel lain.",
+      "objectives": [
+        "Uji GET /api/lookup?email=... dan pastikan endpoint berfungsi sebagai indikator benar/salah (oracle)",
+        "Susun kondisi boolean SQL yang memeriksa data pada tabel lain tanpa keluaran teks langsung",
+        "Ekstrak flag verifikasi karakter demi karakter"
+      ],
+      "target_labels": {
+        "api": "API Pencarian Pelanggan"
+      },
+      "hints": [
+        "Bandingkan respons GET /api/lookup?email=alice@example.com dengan alamat email yang tidak dikenal, lalu amati perubahan nilai boolean registered ketika kondisi logika ditambahkan pada parameter email.",
+        "Nilai email digabungkan ke dalam kueri COUNT(*). Subkueri boolean terhadap tabel settings dengan kunci verification_flag dapat dikombinasikan dengan fungsi substr() dan unicode() untuk mempersempit kode karakter.",
+        "Lakukan pencarian biner pada nilai kode karakter setiap posisi dari entri verification_flag di tabel settings dalam rentang karakter cetak ASCII (32 hingga 126) untuk menyusun flag secara utuh."
+      ],
+      "tool_whys": {
+        "curl": "Mengirim parameter boolean yang di-URL-encode dan mengamati respons indikator.",
+        "python3": "Mengotomasi pencarian biner kode karakter menggunakan pustaka standar.",
+        "sqlmap": "Alat uji opsional untuk memverifikasi celah injeksi boolean setelah parameter teridentifikasi."
+      },
+      "debrief": {
+        "root_cause": "Kueri pencarian menggabungkan parameter email langsung ke string SQL dan hanya mengembalikan nilai boolean sambil menyembunyikan galat basis data. Hal ini tetap mengubah endpoint menjadi oracle boolean yang memungkinkan pembacaan data tabel lain karakter demi karakter.",
+        "defensive_fix": "Gunakan parameter terikat untuk setiap nilai kueri, validasi format alamat email dengan ketat sebelum menjalankan kueri, pisahkan data sensitif dari basis data utama aplikasi dengan hak akses peran minimum, dan pantau pola permintaan pencocokan berulang."
+      }
+    }
+  }
+}

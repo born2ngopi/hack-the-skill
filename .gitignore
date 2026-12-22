@@ -11,6 +11,7 @@ coverage/
 # Personal learner state
 data/progress.csv
 data/notes/
+/tools/
 
 # Lab runtime/build leftovers
 labs/**/node_modules/

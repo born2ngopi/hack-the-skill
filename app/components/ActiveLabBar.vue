@@ -12,6 +12,7 @@ const emit = defineEmits<{
 const stopping = ref(false)
 const copied = ref(false)
 const stopError = ref('')
+const { t } = useLocale()
 
 async function copyEntrypoint() {
   if (!props.activeLab.entrypoint) return
@@ -34,7 +35,7 @@ async function stopAll() {
     emit('stopped')
   } catch (err: unknown) {
     const e = err as { data?: { data?: { message?: string }; message?: string }; message?: string }
-    stopError.value = e.data?.data?.message || e.data?.message || e.message || 'Failed to stop labs.'
+    stopError.value = e.data?.data?.message || e.data?.message || e.message || t('activeBar.stopErrorFallback')
   } finally {
     stopping.value = false
   }
@@ -45,16 +46,16 @@ async function stopAll() {
   <div class="active-bar" role="status" aria-live="polite">
     <div class="active-bar-inner">
       <div class="active-info">
-        <span class="status-label status-running">ACTIVE TARGET</span>
+        <span class="status-label status-running">{{ t('activeBar.badge') }}</span>
         <NuxtLink :to="`/labs/${activeLab.id}`" class="active-title">{{ activeLab.title }}</NuxtLink>
         <code v-if="activeLab.entrypoint" class="mono active-target">{{ activeLab.entrypoint }}</code>
       </div>
       <div class="active-actions">
         <button v-if="activeLab.entrypoint" type="button" class="btn btn-sm" @click="copyEntrypoint">
-          {{ copied ? 'Copied' : 'Copy Target' }}
+          {{ copied ? t('activeBar.copied') : t('activeBar.copyTarget') }}
         </button>
         <button type="button" class="btn btn-danger btn-sm" :disabled="stopping" @click="stopAll">
-          {{ stopping ? 'Stopping...' : 'Stop All Labs' }}
+          {{ stopping ? t('activeBar.stopping') : t('activeBar.stopAll') }}
         </button>
       </div>
     </div>

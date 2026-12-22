@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DOMAIN_LABELS, LAB_DOMAINS, LAB_LEVELS, type LabDomain } from '../../shared/labContract'
+import { LAB_DOMAINS, LAB_LEVELS, type LabDomain } from '../../shared/labContract'
 import type { DomainMatrix } from '../../shared/apiTypes'
 
 defineProps<{
@@ -10,27 +10,29 @@ defineProps<{
 const emit = defineEmits<{
   selectDomain: [domain: LabDomain | 'all']
 }>()
+
+const { t, domainLabel } = useLocale()
 </script>
 
 <template>
   <section class="panel" aria-labelledby="matrix-heading">
     <div class="matrix-header">
-      <h2 id="matrix-heading" class="panel-title">Skill Progression Matrix</h2>
+      <h2 id="matrix-heading" class="panel-title">{{ t('matrix.title') }}</h2>
       <button
         v-if="selectedDomain !== 'all'"
         type="button"
         class="btn btn-sm"
         @click="emit('selectDomain', 'all')"
       >
-        Show All Domains
+        {{ t('matrix.showAllDomains') }}
       </button>
     </div>
     <div class="matrix-scroll">
       <table class="matrix-table">
         <thead>
           <tr>
-            <th scope="col">Domain</th>
-            <th v-for="lvl in LAB_LEVELS" :key="lvl" scope="col">Level {{ lvl }}</th>
+            <th scope="col">{{ t('matrix.domainCol') }}</th>
+            <th v-for="lvl in LAB_LEVELS" :key="lvl" scope="col">{{ t('matrix.levelCol', { level: lvl }) }}</th>
           </tr>
         </thead>
         <tbody>
@@ -46,7 +48,7 @@ const emit = defineEmits<{
                 :aria-pressed="selectedDomain === domain"
                 @click="emit('selectDomain', selectedDomain === domain ? 'all' : domain)"
               >
-                {{ DOMAIN_LABELS[domain] }}
+                {{ domainLabel(domain) }}
               </button>
             </th>
             <td v-for="lvl in LAB_LEVELS" :key="lvl" class="mono cell">

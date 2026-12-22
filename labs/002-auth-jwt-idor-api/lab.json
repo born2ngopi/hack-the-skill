@@ -62,5 +62,33 @@
       "OWASP API1:2023 Broken Object Level Authorization",
       "OWASP API2:2023 Broken Authentication"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Referensi Objek API & Kunci Rahasia JWT Lemah",
+      "summary": "Sebuah API Node multi-layanan berbasis Redis mengelola profil pengguna dan konfigurasi administratif di port 18002. Anda diberikan akun demo berhak akses rendah (username: guest, password: guest123) pada POST /api/login. Audit otorisasi tingkat objek serta penandatanganan JWT untuk mencapai endpoint flag admin yang dilindungi.",
+      "objectives": [
+        "Masuk menggunakan akun demo melalui POST /api/login",
+        "Audit endpoint /api/users/:id terhadap celah otorisasi tingkat objek",
+        "Periksa bagaimana token JWT admin ditandatangani dan akses /api/admin/flag"
+      ],
+      "target_labels": {
+        "api": "API Autentikasi Multi-Layanan"
+      },
+      "hints": [
+        "Kirim permintaan POST /api/login menggunakan kredensial akun demo guest untuk memperoleh Bearer token, lalu periksa /api/users/2 serta ID pengguna numerik di sekitarnya.",
+        "Endpoint GET /api/users/1 tidak memverifikasi kepemilikan ID pengguna 1 dan mengembalikan catatan internal yang memuat kunci penandatanganan JWT lingkungan pengembangan.",
+        "Buat token JWT HS256 untuk akun admin menggunakan kunci penandatanganan yang bocor dari /api/users/1, lalu gunakan sebagai Bearer token saat mengakses GET /api/admin/flag."
+      ],
+      "tool_whys": {
+        "curl": "Mengirim permintaan API terautentikasi dengan header Authorization dan body JSON kustom.",
+        "jq": "Mengurai respons API JSON dan mengekstrak token atau kolom dengan cepat di terminal.",
+        "python3": "Mendekode dan menandatangani payload JWT HS256 menggunakan modul pustaka standar hmac dan base64."
+      },
+      "debrief": {
+        "root_cause": "Dua kelemahan backend saling terhubung: /api/users/:id tidak memeriksa kepemilikan data (Broken Object Level Authorization / IDOR), sehingga catatan internal berisi kunci rahasia JWT yang lemah ikut terekspos dan memungkinkan pembuatan token berhak admin.",
+        "defensive_fix": "Terapkan pemeriksaan kepemilikan atau peran yang ketat pada setiap pencarian /api/users/:id, jangan pernah menyimpan rahasia pada data profil pengguna, muat kunci JWT berentropi tinggi (256-bit) dari manajemen rahasia runtime, dan isolasi Redis di jaringan internal."
+      }
+    }
   }
 }

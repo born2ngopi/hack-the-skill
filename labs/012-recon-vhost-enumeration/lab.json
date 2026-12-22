@@ -1,0 +1,88 @@
+{
+  "id": "012-recon-vhost-enumeration",
+  "title": "Virtual Host Enumeration on a Shared Frontend",
+  "domain": "recon-enumeration",
+  "level": 1,
+  "summary": "A web frontend is exposed on 127.0.0.1:18012 and serves several virtual hosts from the same listener. The default vhost is a public marketing site. Enumerate virtual hosts with the Host header to find the administrative vhost and its protected route.",
+  "objectives": [
+    "Inspect the default vhost and note that a protected route exists",
+    "Enumerate virtual host names with the Host header",
+    "Request the protected route on the administrative vhost and recover the flag"
+  ],
+  "targets": [
+    {
+      "service": "web",
+      "label": "Multi-Vhost Frontend",
+      "protocol": "http",
+      "port": 18012
+    }
+  ],
+  "flag_sha256": "a8e3244854539dda47635f2f8a657eb99649a5819e0d351c39bd2d8b2eead5f2",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "The server routes requests by the HTTP Host header. Compare the responses for GET / and GET /flag on the default host, then start fuzzing the Host header with common virtual host names."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "A virtual host named after the internal administrative team exists in the hts.local domain. Try ffuf with -H \"Host: FUZZ.hts.local\" against a list of short names such as admin, internal, staging and api."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Send GET /flag with the header Host: admin.hts.local to the same port. The administrative vhost answers with the verification flag."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Send custom Host headers and compare virtual host responses.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "ffuf",
+      "binary": "ffuf",
+      "why": "Fuzz the Host header to discover hidden virtual hosts.",
+      "install_arch": "sudo pacman -S ffuf"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The reverse proxy and application resolved virtual hosts from the client-supplied Host header and exposed an administrative vhost on the same public listener without any access restriction or network separation.",
+    "defensive_fix": "Serve administrative interfaces from a separate listener or network that is not reachable from untrusted clients, enforce an explicit allowlist of expected Host values at the edge proxy, reject unknown hosts with a default 421/404, and require authentication and authorization on every administrative route.",
+    "references": [
+      "OWASP WSTG-CONF-05: Enumerate Infrastructure and Application Admin Interfaces",
+      "OWASP WSTG-INFO-04: Enumerate Applications on Webserver",
+      "CWE-16: Configuration"
+    ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Enumerasi Virtual Host pada Frontend Bersama",
+      "summary": "Sebuah frontend web berjalan di 127.0.0.1:18012 dan melayani beberapa virtual host pada listener yang sama. Virtual host bawaan adalah situs pemasaran publik. Telusuri nama virtual host menggunakan header Host untuk menemukan virtual host administratif dan rute yang dilindunginya.",
+      "objectives": [
+        "Periksa virtual host bawaan dan amati keberadaan rute yang dilindungi",
+        "Telusuri nama virtual host menggunakan header HTTP Host",
+        "Akses rute tersebut pada virtual host administratif untuk mendapatkan flag"
+      ],
+      "target_labels": {
+        "web": "Frontend Multi-Vhost"
+      },
+      "hints": [
+        "Server memilih rute berdasarkan header HTTP Host. Bandingkan respons GET / dan GET /flag pada host bawaan, lalu uji variasi nama virtual host pada header Host.",
+        "Terdapat virtual host tim administratif pada domain hts.local. Uji menggunakan ffuf dengan header Host: FUZZ.hts.local menggunakan daftar nama umum seperti admin, internal, staging, dan api.",
+        "Kirim permintaan GET /flag dengan header Host: admin.hts.local ke port yang sama untuk menerima flag verifikasi dari virtual host administratif."
+      ],
+      "tool_whys": {
+        "curl": "Mengirim header Host kustom dan membandingkan respons antar virtual host.",
+        "ffuf": "Melakukan fuzzing pada header Host untuk menemukan virtual host tersembunyi."
+      },
+      "debrief": {
+        "root_cause": "Reverse proxy dan aplikasi memilih virtual host dari header Host yang dikirim klien serta menempatkan antarmuka administratif pada listener publik yang sama tanpa pembatasan akses atau pemisahan jaringan.",
+        "defensive_fix": "Pisahkan antarmuka administratif pada listener atau jaringan internal yang tidak dapat diakses klien tak tepercaya, terapkan daftar izin eksplisit untuk nilai header Host di proxy tepi, tolak host tidak dikenal dengan status 421 atau 404, dan wajibkan autentikasi serta otorisasi di setiap rute admin."
+      }
+    }
+  }
+}

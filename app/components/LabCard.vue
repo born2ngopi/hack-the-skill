@@ -1,18 +1,11 @@
 <script setup lang="ts">
-import { DOMAIN_LABELS, type ProgressStatus } from '../../shared/labContract'
 import type { LabSummaryItem } from '../../shared/apiTypes'
 
 const props = defineProps<{
   lab: LabSummaryItem
 }>()
 
-function formatStatus(status: ProgressStatus): string {
-  if (status === 'not_started') return 'Not Started'
-  if (status === 'in_progress') return 'In Progress'
-  if (status === 'solved') return 'Solved'
-  return 'Skipped'
-}
-
+const { t, domainLabel, statusLabel } = useLocale()
 const primaryTarget = computed(() => props.lab.targets[0] ?? null)
 </script>
 
@@ -21,11 +14,11 @@ const primaryTarget = computed(() => props.lab.targets[0] ?? null)
     <div class="card-top">
       <div class="card-tags">
         <span class="mono level-chip">L{{ lab.level }}</span>
-        <span class="domain-label">{{ DOMAIN_LABELS[lab.domain] }}</span>
+        <span class="domain-label">{{ domainLabel(lab.domain) }}</span>
       </div>
       <div class="card-statuses">
-        <span v-if="lab.runtime_state === 'running'" class="status-label status-running">Running</span>
-        <span :class="['status-label', `status-${lab.status}`]">{{ formatStatus(lab.status) }}</span>
+        <span v-if="lab.runtime_state === 'running'" class="status-label status-running">{{ t('card.running') }}</span>
+        <span :class="['status-label', `status-${lab.status}`]">{{ statusLabel(lab.status) }}</span>
       </div>
     </div>
 
@@ -43,10 +36,10 @@ const primaryTarget = computed(() => props.lab.targets[0] ?? null)
 
     <div class="card-footer">
       <div class="card-stats mono muted">
-        <span>Hints {{ lab.hints_used }}/3</span>
-        <span>Tries {{ lab.attempts }}</span>
+        <span>{{ t('card.hintsStat', { used: lab.hints_used }) }}</span>
+        <span>{{ t('card.triesStat', { attempts: lab.attempts }) }}</span>
       </div>
-      <NuxtLink :to="`/labs/${lab.id}`" class="btn btn-primary btn-sm">Open Lab</NuxtLink>
+      <NuxtLink :to="`/labs/${lab.id}`" class="btn btn-primary btn-sm">{{ t('card.openLab') }}</NuxtLink>
     </div>
   </article>
 </template>

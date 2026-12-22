@@ -18,8 +18,10 @@ const actionError = ref<ApiErrorData | null>(null)
 const pendingAction = ref<string | null>(null)
 const copiedIndex = ref<number | null>(null)
 const showLogs = ref(false)
+const { t, runtimeLabel, localizeError } = useLocale()
 
 const isTransitioning = computed(() => props.state === 'starting' || props.state === 'stopping' || props.state === 'building')
+const displayedError = computed(() => localizeError(actionError.value || props.error))
 
 async function runAction(action: 'start' | 'stop' | 'reset' | 'purge') {
   pendingAction.value = action
@@ -31,7 +33,7 @@ async function runAction(action: 'start' | 'stop' | 'reset' | 'purge') {
     const e = err as { data?: { data?: ApiErrorData; message?: string }; message?: string }
     actionError.value = e.data?.data || {
       code: 'internal_error',
-      message: e.data?.message || e.message || `Failed to ${action} lab.`,
+      message: e.data?.message || e.message || t('controls.actionFailed'),
     }
   } finally {
     pendingAction.value = null
@@ -54,8 +56,8 @@ async function copyTarget(text: string, idx: number) {
 <template>
   <section class="panel" aria-labelledby="target-controls-heading">
     <div class="ctrl-head">
-      <h2 id="target-controls-heading" class="panel-title">Target Container</h2>
-      <span :class="['status-label', `status-${state}`]">{{ state.toUpperCase() }}</span>
+      <h2 id="target-controls-heading" class="panel-title">{{ t('controls.title') }}</h2>
+      <span :class="['status-label', `status-${state}`]">{{ runtimeLabel(state) }}</span>
     </div>
 
     <div class="target-list">
@@ -67,7 +69,7 @@ async function copyTarget(text: string, idx: number) {
         <div class="target-cmd-row">
           <code class="mono target-code">{{ target.resolvedEntrypoint }}</code>
           <button type="button" class="btn btn-sm" @click="copyTarget(target.resolvedEntrypoint, idx)">
-            {{ copiedIndex === idx ? 'Copied' : 'Copy' }}
+            {{ copiedIndex === idx ? t('controls.copied') : t('controls.copy') }}
           </button>
         </div>
       </div>
@@ -80,7 +82,7 @@ async function copyTarget(text: string, idx: number) {
         :disabled="isTransitioning || pendingAction !== null || state === 'running'"
         @click="runAction('start')"
       >
-        {{ pendingAction === 'start' || state === 'starting' ? 'Starting...' : 'Start Lab' }}
+        {{ pendingAction === 'start' || state === 'starting' ? t('controls.starting') : t('controls.startLab') }}
       </button>
       <button
         type="button"
@@ -88,7 +90,7 @@ async function copyTarget(text: string, idx: number) {
         :disabled="isTransitioning || pendingAction !== null || state === 'idle'"
         @click="runAction('stop')"
       >
-        {{ pendingAction === 'stop' || state === 'stopping' ? 'Stopping...' : 'Stop' }}
+        {{ pendingAction === 'stop' || state === 'stopping' ? t('controls.stopping') : t('controls.stop') }}
       </button>
       <button
         type="button"
@@ -96,7 +98,7 @@ async function copyTarget(text: string, idx: number) {
         :disabled="isTransitioning || pendingAction !== null"
         @click="runAction('reset')"
       >
-        {{ pendingAction === 'reset' ? 'Resetting...' : 'Reset' }}
+        {{ pendingAction === 'reset' ? t('controls.resetting') : t('controls.reset') }}
       </button>
       <button
         type="button"
@@ -104,21 +106,21 @@ async function copyTarget(text: string, idx: number) {
         :disabled="isTransitioning || pendingAction !== null"
         @click="runAction('purge')"
       >
-        Purge Image
+        {{ t('controls.purgeImage') }}
       </button>
     </div>
 
-    <div v-if="actionError || error" class="alert alert-error ctrl-alert" role="alert">
-      <strong>{{ (actionError || error)?.code }}:</strong> {{ (actionError || error)?.message }}
-      <div v-if="(actionError || error)?.hint" class="mono hint-text">{{ (actionError || error)?.hint }}</div>
-      <ul v-if="(actionError || error)?.details?.length" class="violation-list">
-        <li v-for="d in (actionError || error)?.details" :key="d">{{ d }}</li>
+    <div v-if="displayedError" class="alert alert-error ctrl-alert" role="alert">
+      <strong>{{ displayedError.code }}:</strong> {{ displayedError.message }}
+      <div v-if="displayedError.hint" class="mono hint-text">{{ displayedError.hint }}</div>
+      <ul v-if="displayedError.details?.length" class="violation-list">
+        <li v-for="d in displayedError.details" :key="d">{{ d }}</li>
       </ul>
     </div>
 
     <div v-if="logs.length > 0" class="logs-wrap">
       <button type="button" class="btn btn-sm" :aria-expanded="showLogs" @click="showLogs = !showLogs">
-        {{ showLogs ? 'Hide Docker Logs' : `Show Docker Logs (${logs.length})` }}
+        {{ showLogs ? t('controls.hideLogs') : t('controls.showLogs', { count: logs.length }) }}
       </button>
       <pre v-if="showLogs" class="code-block logs-box">{{ logs.join('\n') }}</pre>
     </div>

@@ -1,0 +1,88 @@
+{
+  "id": "018-web-ssrf-allowlist-bypass",
+  "title": "Preview Proxy Allowlist Bypass via URL Userinfo",
+  "domain": "web-exploitation",
+  "level": 3,
+  "summary": "A partner bridge API runs on 127.0.0.1:18018 and exposes a server-side URL preview endpoint. The preview implements a strict allowlist by checking a URL prefix, and a separate billing service is reachable only on the lab's private network. Combine service discovery with a URL parsing flaw to reach the internal service.",
+  "objectives": [
+    "Map the public API and extract the preview allowlist and upstream topology from its status endpoint",
+    "Find a URL parsing mismatch that satisfies the string prefix check while changing the actual destination host",
+    "Use the server-side fetch to read the internal billing service's protected path and recover the flag"
+  ],
+  "targets": [
+    {
+      "service": "api",
+      "label": "Partner Bridge API",
+      "protocol": "http",
+      "port": 18018
+    }
+  ],
+  "flag_sha256": "9e3cb6ab29307044c435ed1f2e517fc58e6e6a70e7d63f9eb2c867f2281934d3",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Start with GET / and GET /api/status. Then call GET /api/preview?url=http://api.hts.local and with an unrelated URL to see how the allowlist error looks."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The allowlist uses target.startsWith('http://api.hts.local') instead of comparing the parsed hostname. In URLs, an @ separates userinfo from the real authority. What does the parser treat as the host when the allowlisted origin appears before the @?"
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Send GET /api/preview?url=http://api.hts.local@billing:8080/internal/flag (URL-encoded). The prefix check passes, but fetch connects to billing:8080. The upstream JSON is embedded in the response body field."
+    }
+  ],
+  "tools": [
+    {
+      "name": "curl",
+      "binary": "curl",
+      "why": "Query the status endpoint and pass URL-encoded preview targets.",
+      "install_arch": "sudo pacman -S curl"
+    },
+    {
+      "name": "jq",
+      "binary": "jq",
+      "why": "Read the status response and parse nested JSON bodies returned by the preview.",
+      "install_arch": "sudo pacman -S jq"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The preview proxy validated destinations with a raw string prefix check (startsWith) and then passed the same URL to the server-side fetch client. The URL parser treated the text before @ as userinfo, so a URL beginning with the allowlisted origin actually connected to an internal billing host on a private port.",
+    "defensive_fix": "Parse the URL with the platform URL parser and allowlist on the normalized protocol, hostname and port, rejecting URLs containing userinfo. Resolve DNS yourself, block private and internal ranges after resolution and on every redirect, and keep internal admin services authenticated and segmented from proxy-capable networks.",
+    "references": [
+      "OWASP SSRF Prevention Cheat Sheet",
+      "CWE-918: Server-Side Request Forgery (SSRF)",
+      "CWE-20: Improper Input Validation"
+    ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Melewati Allowlist Proxy Pratinjau melalui Userinfo URL",
+      "summary": "Sebuah API jembatan mitra berjalan di 127.0.0.1:18018 dan menyediakan endpoint pratinjau URL sisi server. Pratinjau tersebut memvalidasi daftar izin (allowlist) hanya melalui pemeriksaan awalan string URL, sementara layanan penagihan internal berjalan di jaringan privat lab. Gabungkan penemuan topologi layanan dengan analisis penguraian URL untuk menjangkau layanan internal.",
+      "objectives": [
+        "Petakan API publik dan periksa aturan allowlist serta topologi upstream dari endpoint status",
+        "Temukan perbedaan antara pemeriksaan awalan string dan penguraian host tujuan pada spesifikasi URL",
+        "Jangkau jalur internal pada layanan penagihan melalui permintaan sisi server untuk mendapatkan flag"
+      ],
+      "target_labels": {
+        "api": "API Jembatan Mitra"
+      },
+      "hints": [
+        "Mulai dengan memeriksa GET / dan GET /api/status, lalu uji GET /api/preview menggunakan origin yang diizinkan serta URL lain untuk melihat bagaimana pemeriksaan allowlist bekerja.",
+        "Pemeriksaan allowlist menggunakan pencocokan awalan startsWith pada string mentah alih-alih memeriksa hostname hasil penguraian URL. Dalam sintaks URL standar, karakter @ memisahkan bagian userinfo dari host tujuan sebenarnya.",
+        "Susun URL yang diawali origin yang diizinkan diikuti tanda @ dan host internal billing:8080 pada jalur /internal/flag (di-URL-encode) ke GET /api/preview, lalu baca respons JSON dari bidang body."
+      ],
+      "tool_whys": {
+        "curl": "Memeriksa endpoint status dan mengirim parameter URL yang di-encode ke endpoint pratinjau.",
+        "jq": "Membaca respons status dan mengurai JSON bersarang yang dikembalikan oleh pratinjau."
+      },
+      "debrief": {
+        "root_cause": "Proxy pratinjau memvalidasi tujuan hanya dengan pencocokan awalan string mentah (startsWith) sebelum meneruskannya ke klien HTTP. Pengurai URL memperlakukan teks sebelum tanda @ sebagai userinfo sehingga koneksi sebenarnya diarahkan ke layanan penagihan internal.",
+        "defensive_fix": "Urai URL menggunakan parser URL standar platform lalu validasi protokol, hostname, dan port yang telah dinormalisasi terhadap allowlist serta tolak URL yang memuat userinfo. Blokir rentang IP privat/internal setelah resolusi DNS dan pada setiap redirect, serta wajibkan autentikasi antar layanan internal."
+      }
+    }
+  }
+}

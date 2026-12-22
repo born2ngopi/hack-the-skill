@@ -14,33 +14,51 @@ const emit = defineEmits<{
 
 const flagInput = ref('')
 const submitting = ref(false)
-const feedback = ref<{ type: 'success' | 'error'; text: string } | null>(null)
+const feedbackState = ref<
+  | { type: 'error'; kind: 'empty' }
+  | { type: 'success'; kind: 'verified' }
+  | { type: 'error'; kind: 'incorrect'; attempts: number }
+  | { type: 'error'; kind: 'custom'; message?: string }
+  | null
+>(null)
+const { locale, t } = useLocale()
+
+const feedbackText = computed(() => {
+  const fb = feedbackState.value
+  if (!fb) return ''
+  if (fb.kind === 'empty') return t('flag.emptyError')
+  if (fb.kind === 'verified') return t('flag.verifiedSuccess')
+  if (fb.kind === 'incorrect') return t('flag.incorrectError', { count: fb.attempts })
+  return fb.message || t('flag.submitFailed')
+})
 
 async function submitFlag() {
   const trimmed = flagInput.value.trim()
   if (!trimmed) {
-    feedback.value = { type: 'error', text: 'Enter a flag before submitting.' }
+    feedbackState.value = { type: 'error', kind: 'empty' }
     return
   }
   submitting.value = true
-  feedback.value = null
+  feedbackState.value = null
   try {
     const res = await $fetch<SubmitFlagResponse>(`/api/labs/${props.labId}/submit`, {
       method: 'POST',
+      query: { lang: locale.value },
       body: { flag: trimmed },
     })
     if (res.correct) {
-      feedback.value = { type: 'success', text: 'Flag verified. Defensive debrief unlocked below.' }
+      feedbackState.value = { type: 'success', kind: 'verified' }
       flagInput.value = ''
     } else {
-      feedback.value = { type: 'error', text: `Incorrect flag (Attempt #${res.attempts}).` }
+      feedbackState.value = { type: 'error', kind: 'incorrect', attempts: res.attempts }
     }
     emit('submitted', res)
   } catch (err: unknown) {
     const e = err as { data?: { data?: { message?: string }; message?: string }; message?: string }
-    feedback.value = {
+    feedbackState.value = {
       type: 'error',
-      text: e.data?.data?.message || e.data?.message || e.message || 'Submission failed.',
+      kind: 'custom',
+      message: e.data?.data?.message || e.data?.message || e.message,
     }
   } finally {
     submitting.value = false
@@ -51,12 +69,12 @@ async function submitFlag() {
 <template>
   <section class="panel" aria-labelledby="flag-heading">
     <div class="flag-head">
-      <h2 id="flag-heading" class="panel-title">Submit Flag</h2>
-      <span class="mono muted attempts-label">Attempts: {{ attempts }}</span>
+      <h2 id="flag-heading" class="panel-title">{{ t('flag.title') }}</h2>
+      <span class="mono muted attempts-label">{{ t('flag.attempts', { count: attempts }) }}</span>
     </div>
 
     <form class="flag-form" @submit.prevent="submitFlag">
-      <label for="flag-input" class="field-label">Flag value (format: HTS{...})</label>
+      <label for="flag-input" class="field-label">{{ t('flag.fieldLabel') }}</label>
       <input
         id="flag-input"
         v-model="flagInput"
@@ -67,17 +85,17 @@ async function submitFlag() {
         :disabled="submitting"
       />
       <button type="submit" class="btn btn-primary" :disabled="submitting">
-        {{ submitting ? 'Verifying...' : status === 'solved' ? 'Re-verify Flag' : 'Verify Flag' }}
+        {{ submitting ? t('flag.verifying') : status === 'solved' ? t('flag.reverify') : t('flag.verify') }}
       </button>
     </form>
 
     <div
-      v-if="feedback"
-      :class="['alert', feedback.type === 'success' ? 'alert-success' : 'alert-error', 'flag-feedback']"
+      v-if="feedbackState"
+      :class="['alert', feedbackState.type === 'success' ? 'alert-success' : 'alert-error', 'flag-feedback']"
       role="status"
       aria-live="polite"
     >
-      {{ feedback.text }}
+      {{ feedbackText }}
     </div>
   </section>
 </template>

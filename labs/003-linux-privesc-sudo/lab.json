@@ -50,5 +50,31 @@
       "GTFOBins: find (sudo)",
       "CIS Linux Benchmark: Restrict sudo privileges"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Audit Hak Istimewa Minimum Sudoers",
+      "summary": "Anda memiliki akses SSH sebagai pengguna berhak rendah 'learner' (password: learner123, atau kunci labs/003-linux-privesc-sudo/learner_ed25519) di 127.0.0.1:18003. Audit konfigurasi sudo di dalam container untuk membaca berkas /root/flag.txt.",
+      "objectives": [
+        "Terhubung melalui SSH sebagai learner di 127.0.0.1:18003",
+        "Periksa daftar perintah sudo yang diizinkan menggunakan sudo -l",
+        "Identifikasi aturan sudoers yang terlalu longgar dan baca /root/flag.txt"
+      ],
+      "target_labels": {
+        "ssh": "Target SSH Container"
+      },
+      "hints": [
+        "Masuk melalui SSH ke port 18003 sebagai learner@127.0.0.1 (password: learner123), kemudian periksa izin sudo akun Anda.",
+        "Jalankan sudo -l. Perhatikan utilitas standar Linux mana yang boleh dijalankan learner sebagai root tanpa kata sandi.",
+        "Utilitas /usr/bin/find yang diizinkan pada sudo mendukung opsi -exec untuk menjalankan perintah saat pencarian, sehingga dapat dipakai membaca /root/flag.txt."
+      ],
+      "tool_whys": {
+        "ssh": "Terhubung ke shell container berhak rendah melalui port loopback 18003."
+      },
+      "debrief": {
+        "root_cause": "Memberikan akses sudo NOPASSWD pada /usr/bin/find memungkinkan eksekusi perintah turunan melalui opsi -exec, yang secara efektif memberikan akses eksekusi root penuh di dalam container.",
+        "defensive_fix": "Hindari memberikan akses sudo pada utilitas umum yang memiliki opsi eksekusi perintah (seperti find, vim, less, tar, python). Bungkus tugas operasional spesifik di dalam skrip milik root dengan argumen tetap dan validasi input ketat."
+      }
+    }
   }
 }

@@ -121,6 +121,7 @@ textarea:disabled {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 .nav-link {
@@ -136,6 +137,45 @@ textarea:disabled {
 .nav-link:hover,
 .nav-link.router-link-active {
   color: var(--text-primary);
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid #6b7892;
+  background: var(--bg-surface-alt);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
+}
+
+.lang-btn:hover:not(:disabled) {
+  background: #252d3c;
+  border-color: #8b99b5;
+}
+
+.lang-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.lang-btn-active,
+.lang-btn-active:hover:not(:disabled) {
+  background: var(--accent-amber);
+  border-color: var(--accent-amber);
+  color: var(--accent-ink);
+  font-weight: 700;
 }
 
 .main-container {

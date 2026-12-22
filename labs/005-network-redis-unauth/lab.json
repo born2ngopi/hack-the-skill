@@ -57,5 +57,32 @@
       "CWE-306: Missing Authentication for Critical Function",
       "OWASP WSTG-CONF-06: Test HTTP Methods / Network Services"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Penyimpanan Data Redis Tanpa Autentikasi",
+      "summary": "Sebuah layanan non-HTTP mendengarkan di 127.0.0.1:18005. Identifikasi layanan tersebut, sambungkan menggunakan klien aslinya, dan periksa data konfigurasi yang ditinggalkan aplikasi.",
+      "objectives": [
+        "Identifikasi layanan jaringan yang berjalan di 127.0.0.1:18005",
+        "Terhubung tanpa kredensial dan daftar kunci yang tersimpan",
+        "Periksa hash konfigurasi aplikasi dan dapatkan flag verifikasi"
+      ],
+      "target_labels": {
+        "redis": "Penyimpanan Data Redis"
+      },
+      "hints": [
+        "Target tidak menggunakan protokol HTTP. Identifikasi layanannya menggunakan nmap -sV -p 18005 127.0.0.1 atau sambungkan dengan redis-cli -h 127.0.0.1 -p 18005.",
+        "Redis menerima perintah tanpa AUTH. Daftar ruang kunci menggunakan KEYS * lalu periksa isi kunci menggunakan GET untuk string atau HGETALL untuk tipe hash.",
+        "Jalankan perintah daftar kunci pada redis-cli di port 18005, kemudian baca hash app:secrets menggunakan HGETALL untuk melihat nilai verification_flag."
+      ],
+      "tool_whys": {
+        "redis-cli": "Klien asli Redis untuk menjalankan KEYS, GET, dan HGETALL pada layanan target.",
+        "nmap": "Mengenali layanan non-HTTP dan memastikan banner Redis pada port target."
+      },
+      "debrief": {
+        "root_cause": "Instans Redis dijalankan tanpa autentikasi requirepass atau ACL dan dipublikasikan ke antarmuka host, sementara aplikasi menyimpan konfigurasi sensitif di dalam penyimpanan key-value bersama data sesi biasa.",
+        "defensive_fix": "Aktifkan autentikasi Redis dengan ACL atau requirepass, ikat layanan hanya pada jaringan privat Docker tanpa publikasi port ke host, jangan menyimpan rahasia jangka panjang di dalam cache, dan batasi perintah sensitif (KEYS, CONFIG, FLUSHALL)."
+      }
+    }
   }
 }

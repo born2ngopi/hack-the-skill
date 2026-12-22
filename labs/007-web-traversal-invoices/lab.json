@@ -57,5 +57,32 @@
       "CWE-22: Improper Limitation of a Pathname to a Restricted Directory",
       "OWASP Path Traversal"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Melewati Filter Path Traversal pada Unduhan Faktur",
+      "summary": "Sebuah portal penagihan berjalan di 127.0.0.1:18007 dan menyediakan endpoint daftar faktur serta endpoint unduhan berbasis nama berkas. Server menerapkan filter sederhana untuk memblokir penelusuran direktori sebelum membaca berkas. Analisis kelemahan filter tersebut untuk membaca berkas di luar direktori penyimpanan faktur.",
+      "objectives": [
+        "Telusuri API faktur dan pahami bagaimana endpoint unduhan memproses parameter nama berkas",
+        "Analisis mengapa filter penghapusan direktori induk satu tahap masih dapat dilewati",
+        "Baca berkas verifikasi di luar direktori faktur untuk mendapatkan flag"
+      ],
+      "target_labels": {
+        "web": "Portal Penagihan"
+      },
+      "hints": [
+        "Mulai dari GET / dan GET /api/invoices untuk melihat daftar berkas yang tersedia, lalu unduh salah satunya melalui GET /api/invoices/download?file=invoice-1001.pdf. Uji bagaimana parameter file merespons urutan direktori induk.",
+        "Filter menghapus pola direktori induk hanya satu kali (non-rekursif) lalu menggabungkan hasilnya tanpa memverifikasi jalur akhir. Pikirkan bentuk urutan bersarang yang menyisakan referensi direktori induk setelah satu kali penghapusan, serta jarak direktori faktur ke akar aplikasi /app.",
+        "Gunakan pola bersarang pada parameter file di /api/invoices/download agar setelah satu tahap penghapusan jalur mengarah dua tingkat ke atas dari /app/data/invoices menuju berkas flag.txt di /app."
+      ],
+      "tool_whys": {
+        "curl": "Mengirim permintaan unduhan dan menguji variasi parameter file pada endpoint.",
+        "ffuf": "Menelusuri rute API dan menguji variasi nama berkas pada endpoint unduhan."
+      },
+      "debrief": {
+        "root_cause": "Handler unduhan hanya mengandalkan penggantian string '../' satu kali sebagai satu-satunya pertahanan, lalu menggabungkan input yang belum dikanonikalisasi ke direktori faktur tanpa memeriksa batas jalur hasil resolusi.",
+        "defensive_fix": "Normalkan kandidat jalur dengan path.resolve, pastikan jalur hasil resolusi tetap berada di dalam direktori dasar yang diizinkan (misalnya resolved.startsWith(baseDir + path.sep)), sajikan berkas berdasarkan ID basis data alih-alih nama berkas dari pengguna, dan batasi izin sistem berkas layanan."
+      }
+    }
   }
 }

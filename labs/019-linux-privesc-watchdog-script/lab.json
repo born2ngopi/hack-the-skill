@@ -1,0 +1,81 @@
+{
+  "id": "019-linux-privesc-watchdog-script",
+  "title": "World-Writable Script Executed by Root Watchdog",
+  "domain": "linux-privesc",
+  "level": 3,
+  "summary": "You have SSH access as the low-privilege user 'learner' (password: learner123, or key labs/019-linux-privesc-watchdog-script/learner_ed25519) on 127.0.0.1:18019. There is no sudo access. Audit running processes, logs and file permissions inside the container to find what executes as root on a schedule, then use it to read /root/flag.txt.",
+  "objectives": [
+    "Connect via SSH as learner on 127.0.0.1:18019",
+    "Inspect running processes, readable logs and file permissions for root-executed jobs",
+    "Abuse the writable maintenance script to make root expose /root/flag.txt"
+  ],
+  "targets": [
+    {
+      "service": "ssh",
+      "label": "Container SSH Target",
+      "protocol": "ssh",
+      "port": 18019
+    }
+  ],
+  "flag_sha256": "f862c6d582df1125d1da1ad7c81d4fa7326efe6d8a19fd9c84fca034938507d4",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Connect with ssh -p 18019 learner@127.0.0.1 (password learner123). Run sudo -l (you have none), ps aux or ps -ef, and list /etc, /opt and /var/log to see what root runs periodically."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "A background watchdog loop runs /opt/ops/healthcheck.sh as root every few seconds and logs each run to /var/log/ops-health.log. Check the script's permissions with ls -l."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Overwrite /opt/ops/healthcheck.sh with a script such as: cat /root/flag.txt > /tmp/flag.out; chmod 644 /tmp/flag.out. Wait a few seconds for the watchdog to run it as root, then read /tmp/flag.out."
+    }
+  ],
+  "tools": [
+    {
+      "name": "ssh",
+      "binary": "ssh",
+      "why": "Connect to the unprivileged container shell over loopback port 18019.",
+      "install_arch": "sudo pacman -S openssh"
+    }
+  ],
+  "debrief": {
+    "root_cause": "A root-owned watchdog loop executed /opt/ops/healthcheck.sh every few seconds, but the script had mode 0777 and was writable by the unprivileged learner account. Overwriting it meant arbitrary commands ran as root on the next watchdog tick.",
+    "defensive_fix": "Root-executed scripts and binaries must be owned by root and not writable by unprivileged users (0755 or stricter), and their parent directories must also be root-owned and non-writable. Deploy scripts via immutable image layers or configuration management, monitor file integrity of executed paths, and avoid privileged periodic loops that run user-writable content.",
+    "references": [
+      "CWE-732: Incorrect Permission Assignment for Critical Resource",
+      "CWE-250: Execution with Unnecessary Privileges",
+      "MITRE ATT&CK T1053: Scheduled Task/Job"
+    ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Skrip Berizin Tulis-Semua yang Dijalankan Watchdog Root",
+      "summary": "Anda memiliki akses SSH sebagai pengguna berhak rendah 'learner' (password: learner123, atau kunci labs/019-linux-privesc-watchdog-script/learner_ed25519) di 127.0.0.1:18019 tanpa hak sudo. Audit proses yang berjalan, berkas log, dan izin berkas di dalam container untuk menemukan tugas terjadwal milik root dan membaca /root/flag.txt.",
+      "objectives": [
+        "Terhubung melalui SSH sebagai learner di 127.0.0.1:18019",
+        "Periksa proses aktif, berkas log yang dapat dibaca, dan izin berkas untuk menemukan pekerjaan berkala milik root",
+        "Analisis izin tulis yang longgar pada skrip pemeliharaan untuk membaca /root/flag.txt"
+      ],
+      "target_labels": {
+        "ssh": "Target SSH Container"
+      },
+      "hints": [
+        "Masuk melalui SSH ke port 18019 sebagai learner@127.0.0.1 (password learner123). Periksa daftar proses dengan ps aux serta isi direktori /etc, /opt, dan /var/log untuk melihat tugas yang dijalankan root secara berkala.",
+        "Sebuah proses pemantau latar belakang menjalankan /opt/ops/healthcheck.sh sebagai root setiap beberapa detik dan mencatat hasilnya ke /var/log/ops-health.log. Periksa izin berkas skrip tersebut menggunakan ls -l.",
+        "Karena /opt/ops/healthcheck.sh dapat dimodifikasi oleh learner, perbarui skrip tersebut agar menyalin isi /root/flag.txt ke berkas sementara di /tmp pada siklus watchdog berikutnya, lalu baca berkas keluarannya."
+      ],
+      "tool_whys": {
+        "ssh": "Terhubung ke shell container berhak rendah melalui port loopback 18019."
+      },
+      "debrief": {
+        "root_cause": "Proses watchdog milik root mengeksekusi /opt/ops/healthcheck.sh setiap beberapa detik, namun berkas skrip tersebut memiliki izin 0777 sehingga dapat dimodifikasi oleh akun learner berhak rendah.",
+        "defensive_fix": "Pastikan seluruh skrip dan biner yang dijalankan sebagai root dimiliki oleh root serta tidak dapat ditulis pengguna lain (0755 atau lebih ketat), termasuk direktori induknya. Sebarkan skrip melalui layer image yang tidak dapat diubah dan pantau integritas berkas yang dieksekusi proses berhak tinggi."
+      }
+    }
+  }
+}

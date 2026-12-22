@@ -1,0 +1,81 @@
+{
+  "id": "016-linux-privesc-path-hijack",
+  "title": "Sudo Secure Path Hijack in Backup Wrapper",
+  "domain": "linux-privesc",
+  "level": 2,
+  "summary": "You have SSH access as the low-privilege user 'learner' (password: learner123, or key labs/016-linux-privesc-path-hijack/learner_ed25519) on 127.0.0.1:18016. Audit the container's sudo policy and the wrapper script it permits, paying attention to how the script resolves helper binaries before escalating to root and reading /root/flag.txt.",
+  "objectives": [
+    "Connect via SSH as learner on 127.0.0.1:18016",
+    "Inspect sudo rights and every script or binary paths they invoke",
+    "Abuse the misconfigured command search path to run root code and read /root/flag.txt"
+  ],
+  "targets": [
+    {
+      "service": "ssh",
+      "label": "Container SSH Target",
+      "protocol": "ssh",
+      "port": 18016
+    }
+  ],
+  "flag_sha256": "94392e6f7d8990a8f78b7c5419f3169d3316b9c636bc7977cf70716fe6c9d2f3",
+  "hints": [
+    {
+      "tier": 1,
+      "label": "Nudge",
+      "text": "Connect with ssh -p 18016 learner@127.0.0.1 (password learner123). Run sudo -l, read the script you are allowed to execute, and check sudo -V or /etc/sudoers.d for path-related defaults."
+    },
+    {
+      "tier": 2,
+      "label": "Direction",
+      "text": "The permitted backup script calls tar without an absolute path. The sudo configuration overrides secure_path and puts a learner-writable directory first, so a fake tar dropped there is executed as root when the wrapper runs."
+    },
+    {
+      "tier": 3,
+      "label": "Method",
+      "text": "Create ~/bin/tar containing #!/bin/sh and cat /root/flag.txt, make it executable, then run sudo -n /usr/local/bin/backup.sh. The wrapper invokes your tar with root privileges."
+    }
+  ],
+  "tools": [
+    {
+      "name": "ssh",
+      "binary": "ssh",
+      "why": "Connect to the unprivileged container shell over loopback port 18016.",
+      "install_arch": "sudo pacman -S openssh"
+    }
+  ],
+  "debrief": {
+    "root_cause": "The sudoers configuration granted learner passwordless root execution of a maintenance wrapper that called tar by its bare name, and a Defaults override prepended /home/learner/bin to secure_path. Because the learner controlled that directory, sudo executed an attacker-supplied tar as root.",
+    "defensive_fix": "Call helper binaries by absolute path inside root-run scripts, never include user-writable directories in secure_path, ensure root-executed scripts are owned by root and not writable by the invoking user, and avoid granting sudo on general shell wrappers when a narrowly validated command or service would do.",
+    "references": [
+      "GTFOBins: sudo",
+      "CWE-426: Untrusted Search Path",
+      "CIS Linux Benchmark: Ensure sudo commands use pty and secure paths"
+    ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Pembajakan Sudo Secure Path pada Skrip Pembungkus Cadangan",
+      "summary": "Anda memiliki akses SSH sebagai pengguna berhak rendah 'learner' (password: learner123, atau kunci labs/016-linux-privesc-path-hijack/learner_ed25519) di 127.0.0.1:18016. Audit kebijakan sudo container beserta skrip pembungkus yang diizinkan, terutama cara skrip mencari biner pembantu, untuk membaca /root/flag.txt.",
+      "objectives": [
+        "Terhubung melalui SSH sebagai learner di 127.0.0.1:18016",
+        "Periksa hak sudo serta setiap jalur skrip dan biner yang dipanggil",
+        "Analisis kesalahan urutan jalur pencarian perintah untuk membaca /root/flag.txt"
+      ],
+      "target_labels": {
+        "ssh": "Target SSH Container"
+      },
+      "hints": [
+        "Masuk melalui SSH ke port 18016 sebagai learner@127.0.0.1 (password learner123). Jalankan sudo -l, baca isi skrip yang diizinkan, dan periksa konfigurasi jalur di /etc/sudoers.d.",
+        "Skrip cadangan yang diizinkan memanggil perintah tar tanpa jalur absolut, sementara konfigurasi sudo menempatkan direktori milik learner di urutan awal secure_path.",
+        "Tempatkan berkas eksekusi bernama tar di dalam direktori ~/bin milik learner untuk membaca /root/flag.txt, lalu jalankan skrip /usr/local/bin/backup.sh melalui sudo."
+      ],
+      "tool_whys": {
+        "ssh": "Terhubung ke shell container berhak rendah melalui port loopback 18016."
+      },
+      "debrief": {
+        "root_cause": "Konfigurasi sudoers mengizinkan learner menjalankan skrip pemeliharaan sebagai root tanpa kata sandi yang memanggil tar tanpa jalur absolut, sementara pengaturan Defaults menempatkan /home/learner/bin di awal secure_path.",
+        "defensive_fix": "Panggil semua biner pembantu menggunakan jalur absolut di dalam skrip yang berjalan sebagai root, jangan pernah memasukkan direktori yang dapat ditulis pengguna ke dalam secure_path, dan pastikan seluruh skrip dimiliki oleh root serta tidak dapat dimodifikasi pengguna biasa."
+      }
+    }
+  }
+}

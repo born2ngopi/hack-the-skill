@@ -6,6 +6,7 @@ defineProps<{
 }>()
 
 const copiedBinary = ref<string | null>(null)
+const { t } = useLocale()
 
 async function copyInstall(cmd: string, binary: string) {
   try {
@@ -22,15 +23,15 @@ async function copyInstall(cmd: string, binary: string) {
 
 <template>
   <section class="panel" aria-labelledby="tools-heading">
-    <h2 id="tools-heading" class="panel-title">Tool Readiness (Arch Host)</h2>
-    <p v-if="tools.length === 0" class="muted">No external tools listed for this lab.</p>
+    <h2 id="tools-heading" class="panel-title">{{ t('tools.title') }}</h2>
+    <p v-if="tools.length === 0" class="muted">{{ t('tools.empty') }}</p>
     <ul v-else class="tool-list">
       <li v-for="tool in tools" :key="tool.binary" class="tool-item">
         <div class="tool-top">
           <div class="tool-name-wrap">
             <strong class="mono">{{ tool.name }}</strong>
             <span :class="['status-label', tool.installed ? 'status-solved' : 'status-running']">
-              {{ tool.installed ? 'Installed' : 'Not Installed' }}
+              {{ tool.installed ? t('tools.installed') : t('tools.notInstalled') }}
             </span>
           </div>
         </div>
@@ -38,7 +39,7 @@ async function copyInstall(cmd: string, binary: string) {
         <div class="install-row">
           <code class="mono install-cmd">{{ tool.install_arch }}</code>
           <button type="button" class="btn btn-sm" @click="copyInstall(tool.install_arch, tool.binary)">
-            {{ copiedBinary === tool.binary ? 'Copied' : 'Copy Install' }}
+            {{ copiedBinary === tool.binary ? t('tools.copied') : t('tools.copyInstall') }}
           </button>
         </div>
       </li>

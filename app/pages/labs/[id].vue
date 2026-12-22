@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { DOMAIN_LABELS } from '../../../shared/labContract'
 import type { LabDetailResponse, LabStatusResponse } from '../../../shared/apiTypes'
 
 const route = useRoute()
 const labId = computed(() => String(route.params.id || ''))
 const refreshOverview = inject<() => Promise<void>>('refreshOverview')
+const { locale, t, domainLabel, statusLabel } = useLocale()
 
 const { data: lab, pending, error, refresh } = await useFetch<LabDetailResponse>(() => `/api/labs/${labId.value}`, {
+  query: { lang: locale },
   watch: [labId],
 })
 
@@ -73,23 +74,23 @@ async function onProgressChanged() {
 <template>
   <div class="detail-page">
     <div class="back-row">
-      <NuxtLink to="/" class="back-link">&lt;- Back to Workbench</NuxtLink>
+      <NuxtLink to="/" class="back-link">{{ t('detail.backToWorkbench') }}</NuxtLink>
     </div>
 
     <div v-if="error" class="alert alert-error" role="alert">
-      Failed to load lab: {{ error.message }}
+      {{ t('detail.loadFailed') }} {{ error.message }}
     </div>
 
     <div v-else-if="pending && !lab" class="panel">
-      <p class="muted">Loading lab briefing and tool readiness...</p>
+      <p class="muted">{{ t('detail.loading') }}</p>
     </div>
 
     <template v-else-if="lab">
       <header class="lab-header">
         <div class="lab-badges">
-          <span class="mono level-pill">Level {{ lab.level }}</span>
-          <span class="muted">{{ DOMAIN_LABELS[lab.domain] }}</span>
-          <span :class="['status-label', `status-${lab.status}`]">{{ lab.status.replace('_', ' ').toUpperCase() }}</span>
+          <span class="mono level-pill">{{ t('detail.levelBadge', { level: lab.level }) }}</span>
+          <span class="muted">{{ domainLabel(lab.domain) }}</span>
+          <span :class="['status-label', `status-${lab.status}`]">{{ statusLabel(lab.status).toUpperCase() }}</span>
         </div>
         <h1 class="lab-heading">{{ lab.title }}</h1>
       </header>
@@ -97,9 +98,9 @@ async function onProgressChanged() {
       <div class="detail-grid">
         <div class="col-main">
           <section class="panel" aria-labelledby="briefing-heading">
-            <h2 id="briefing-heading" class="panel-title">Scenario Briefing</h2>
+            <h2 id="briefing-heading" class="panel-title">{{ t('detail.scenarioBriefing') }}</h2>
             <p class="briefing-text">{{ lab.summary }}</p>
-            <h3 class="obj-heading">Objectives</h3>
+            <h3 class="obj-heading">{{ t('detail.objectives') }}</h3>
             <ul class="obj-list">
               <li v-for="obj in lab.objectives" :key="obj">{{ obj }}</li>
             </ul>
@@ -114,7 +115,7 @@ async function onProgressChanged() {
           />
         </div>
 
-        <aside class="col-rail" aria-label="Lab Controls">
+        <aside class="col-rail" :aria-label="t('detail.controlsAria')">
           <TargetControls
             :lab-id="lab.id"
             :state="lab.runtime_state"

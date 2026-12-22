@@ -1,14 +1,16 @@
 import { defineEventHandler, getRouterParam } from 'h3'
-import { deriveTargetEntrypoint } from '../../../../shared/labContract'
+import { deriveTargetEntrypoint, localizeLab } from '../../../../shared/labContract'
 import type { LabDetailResponse } from '../../../../shared/apiTypes'
 import { dockerManager } from '../../../utils/dockerManager'
 import { loadLabById } from '../../../utils/labLoader'
+import { resolveEventLocale } from '../../../utils/locale'
 import { progressStore } from '../../../utils/progressStore'
 import { checkLabTools } from '../../../utils/toolChecker'
 
 export default defineEventHandler(async (event): Promise<LabDetailResponse> => {
   const id = getRouterParam(event, 'id')
-  const lab = loadLabById(id)
+  const locale = resolveEventLocale(event)
+  const lab = localizeLab(loadLabById(id), locale)
   const progress = progressStore.getOrDefault(lab)
   const [runtime, tools] = await Promise.all([
     dockerManager.getReconciledLabState(lab.id),

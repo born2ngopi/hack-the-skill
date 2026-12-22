@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {
-  DOMAIN_LABELS,
   LAB_DOMAINS,
   LAB_LEVELS,
+  PROGRESS_STATUSES,
   type LabDomain,
   type LabLevel,
   type ProgressStatus,
@@ -10,15 +10,19 @@ import {
 import type { LabsIndexResponse } from '../../shared/apiTypes'
 
 const PAGE_SIZE = 6
+const { locale, t, domainLabel, statusLabel, localizeError } = useLocale()
 
 const { data, pending, error, refresh } = await useFetch<LabsIndexResponse>('/api/labs', {
   key: 'labs-overview',
+  query: { lang: locale },
 })
 
 const selectedDomain = ref<LabDomain | 'all'>('all')
 const selectedLevel = ref<LabLevel | 'all'>('all')
 const selectedStatus = ref<ProgressStatus | 'all'>('all')
 const currentPage = ref(1)
+
+const dockerErr = computed(() => localizeError(data.value?.dockerError))
 
 const filteredLabs = computed(() => {
   const list = data.value?.labs ?? []
@@ -39,10 +43,10 @@ const paginatedLabs = computed(() => {
 
 const pageRangeLabel = computed(() => {
   const total = filteredLabs.value.length
-  if (total === 0) return '0 labs'
+  if (total === 0) return t('index.zeroLabs')
   const start = (currentPage.value - 1) * PAGE_SIZE + 1
   const end = Math.min(currentPage.value * PAGE_SIZE, total)
-  return `Showing ${start}-${end} of ${total} labs`
+  return t('index.showingRange', { start, end, total })
 })
 
 const hasActiveFilters = computed(
@@ -76,27 +80,27 @@ function goToPage(page: number) {
   <div class="workbench">
     <div class="page-head">
       <div>
-        <h1 class="page-title">Security Lab Workbench</h1>
+        <h1 class="page-title">{{ t('index.title') }}</h1>
         <p class="muted page-subtitle">
-          Start a pre-validated local container, attack from your Arch terminal, and verify the flag.
+          {{ t('index.subtitle') }}
         </p>
       </div>
       <button type="button" class="btn" :disabled="pending" @click="refresh()">
-        {{ pending ? 'Refreshing...' : 'Refresh Labs' }}
+        {{ pending ? t('index.refreshing') : t('index.refreshLabs') }}
       </button>
     </div>
 
-    <div v-if="data?.dockerError" class="alert alert-error" role="alert">
-      <strong>Docker unavailable:</strong> {{ data.dockerError.message }}
-      <div v-if="data.dockerError.hint" class="mono hint-line">{{ data.dockerError.hint }}</div>
+    <div v-if="dockerErr" class="alert alert-error" role="alert">
+      <strong>{{ t('index.dockerUnavailable') }}</strong> {{ dockerErr.message }}
+      <div v-if="dockerErr.hint" class="mono hint-line">{{ dockerErr.hint }}</div>
     </div>
 
     <div v-if="error" class="alert alert-error" role="alert">
-      Failed to load labs: {{ error.message }}
+      {{ t('index.loadFailed') }} {{ error.message }}
     </div>
 
     <div v-else-if="pending && !data" class="panel">
-      <p class="muted">Loading labs and live container status...</p>
+      <p class="muted">{{ t('index.loading') }}</p>
     </div>
 
     <template v-else-if="data">
@@ -109,46 +113,49 @@ function goToPage(page: number) {
       <section class="panel" aria-labelledby="labs-heading">
         <div class="list-toolbar">
           <div>
-            <h2 id="labs-heading" class="panel-title">Available Labs ({{ filteredLabs.length }})</h2>
+            <h2 id="labs-heading" class="panel-title">
+              {{ t('index.availableLabs', { count: filteredLabs.length }) }}
+            </h2>
             <p class="muted range-caption">{{ pageRangeLabel }}</p>
           </div>
           <div class="filters">
             <label class="filter-field">
-              <span class="filter-label">Domain</span>
+              <span class="filter-label">{{ t('index.filterDomain') }}</span>
               <select v-model="selectedDomain" class="select">
-                <option value="all">All Domains</option>
-                <option v-for="d in LAB_DOMAINS" :key="d" :value="d">{{ DOMAIN_LABELS[d] }}</option>
+                <option value="all">{{ t('index.allDomains') }}</option>
+                <option v-for="d in LAB_DOMAINS" :key="d" :value="d">{{ domainLabel(d) }}</option>
               </select>
             </label>
             <label class="filter-field filter-field-sm">
-              <span class="filter-label">Level</span>
+              <span class="filter-label">{{ t('index.filterLevel') }}</span>
               <select v-model="selectedLevel" class="select">
-                <option value="all">All Levels</option>
-                <option v-for="lvl in LAB_LEVELS" :key="lvl" :value="lvl">Level {{ lvl }}</option>
+                <option value="all">{{ t('index.allLevels') }}</option>
+                <option v-for="lvl in LAB_LEVELS" :key="lvl" :value="lvl">
+                  {{ t('index.levelOption', { level: lvl }) }}
+                </option>
               </select>
             </label>
             <label class="filter-field">
-              <span class="filter-label">Status</span>
+              <span class="filter-label">{{ t('index.filterStatus') }}</span>
               <select v-model="selectedStatus" class="select">
-                <option value="all">All Statuses</option>
-                <option value="not_started">Not Started</option>
-                <option value="in_progress">In Progress</option>
-                <option value="solved">Solved</option>
-                <option value="skipped">Skipped</option>
+                <option value="all">{{ t('index.allStatuses') }}</option>
+                <option v-for="st in PROGRESS_STATUSES" :key="st" :value="st">
+                  {{ statusLabel(st) }}
+                </option>
               </select>
             </label>
           </div>
         </div>
 
         <div v-if="filteredLabs.length === 0" class="empty-state">
-          <p class="muted">No labs match the current filter.</p>
+          <p class="muted">{{ t('index.emptyFiltered') }}</p>
           <button
             v-if="hasActiveFilters"
             type="button"
             class="btn btn-sm"
             @click="resetFilters"
           >
-            Reset Filters
+            {{ t('index.resetFilters') }}
           </button>
         </div>
 
@@ -157,14 +164,14 @@ function goToPage(page: number) {
             <LabCard v-for="lab in paginatedLabs" :key="lab.id" :lab="lab" />
           </div>
 
-          <nav v-if="totalPages > 1" class="pagination" aria-label="Labs pagination">
+          <nav v-if="totalPages > 1" class="pagination" :aria-label="t('index.paginationAria')">
             <button
               type="button"
               class="btn btn-sm"
               :disabled="currentPage <= 1"
               @click="goToPage(currentPage - 1)"
             >
-              Previous
+              {{ t('index.previous') }}
             </button>
             <div class="page-numbers">
               <button
@@ -184,7 +191,7 @@ function goToPage(page: number) {
               :disabled="currentPage >= totalPages"
               @click="goToPage(currentPage + 1)"
             >
-              Next
+              {{ t('index.next') }}
             </button>
           </nav>
         </template>

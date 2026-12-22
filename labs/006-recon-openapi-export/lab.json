@@ -63,5 +63,33 @@
       "OWASP API3:2023 Broken Object Property Level Authorization",
       "OWASP WSTG-CONF-05: Enumerate Infrastructure and Application Admin Interfaces"
     ]
+  },
+  "i18n": {
+    "id": {
+      "title": "Penemuan OpenAPI & Endpoint Ekspor Lama yang Terlupakan",
+      "summary": "Sebuah API Inventaris berjalan di 127.0.0.1:18006. Endpoint utamanya tidak menampilkan daftar rute. Telusuri lokasi dokumentasi API umum untuk menemukan kontrak layanan, audit endpoint yang tercantum di dalamnya, dan jangkau endpoint flag admin.",
+      "objectives": [
+        "Telusuri jalur dokumentasi API umum untuk menemukan kontrak layanan",
+        "Identifikasi endpoint usang (deprecated) di dalam kontrak dan uji aksesnya",
+        "Gunakan kredensial admin yang bocor pada endpoint flag yang dilindungi"
+      ],
+      "target_labels": {
+        "api": "API Inventaris"
+      },
+      "hints": [
+        "Endpoint utama hanya mengembalikan metadata layanan. Cari berkas dokumentasi API umum seperti /openapi.json, /swagger.json, /api-docs, atau /docs.",
+        "Baca dokumen OpenAPI dengan teliti. Terdapat satu endpoint yang ditandai deprecated dan tidak dilindungi middleware autentikasi seperti rute lainnya.",
+        "Akses GET /api/v1/export/legacy untuk melihat data ekspor pengguna, ambil api_token milik admin, lalu kirimkan sebagai header X-Admin-Token ke GET /api/v1/admin/flag."
+      ],
+      "tool_whys": {
+        "curl": "Memeriksa endpoint dokumentasi dan memanggil API JSON secara langsung.",
+        "ffuf": "Melakukan enumerasi nama berkas dokumentasi API umum ketika daftar rute tidak dipublikasikan.",
+        "jq": "Membaca kontrak OpenAPI dan mengekstrak token dari respons JSON."
+      },
+      "debrief": {
+        "root_cause": "API mempublikasikan kontrak OpenAPI lengkap yang mencantumkan endpoint ekspor lama berstatus deprecated tanpa proteksi middleware autentikasi, sehingga membocorkan data seluruh pengguna beserta token API admin.",
+        "defensive_fix": "Hapus endpoint yang sudah usang alih-alih membiarkannya aktif, terapkan autentikasi di tingkat grup router/middleware agar tidak ada rute yang terbuka tanpa sengaja, dan jangan pernah menyertakan kolom kredensial atau token pada respons ekspor massal (gunakan DTO berbasis daftar kolom yang diizinkan)."
+      }
+    }
   }
 }

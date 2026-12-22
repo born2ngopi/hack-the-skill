@@ -23,6 +23,9 @@ export const DOMAIN_LABELS: Record<LabDomain, string> = {
 export const LAB_LEVELS = [0, 1, 2, 3] as const
 export type LabLevel = (typeof LAB_LEVELS)[number]
 
+export const SUPPORTED_LOCALES = ['en', 'id'] as const
+export type Locale = (typeof SUPPORTED_LOCALES)[number]
+
 export const PROGRESS_STATUSES = ['not_started', 'in_progress', 'solved', 'skipped'] as const
 export type ProgressStatus = (typeof PROGRESS_STATUSES)[number]
 
@@ -57,6 +60,25 @@ export const LabDebriefSchema = z.object({
   references: z.array(z.string().min(1)).default([]),
 })
 
+export const LabLocaleTranslationSchema = z.object({
+  title: z.string().min(1).max(120).optional(),
+  summary: z.string().min(1).optional(),
+  objectives: z.array(z.string().min(1)).min(1).optional(),
+  target_labels: z.record(z.string(), z.string().min(1)).optional(),
+  hints: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1)]).optional(),
+  tool_whys: z.record(z.string(), z.string().min(1)).optional(),
+  debrief: z
+    .object({
+      root_cause: z.string().min(1).optional(),
+      defensive_fix: z.string().min(1).optional(),
+    })
+    .optional(),
+})
+
+export const LabI18nSchema = z.object({
+  id: LabLocaleTranslationSchema.optional(),
+})
+
 export const LabDefinitionSchema = z.object({
   id: z.string().regex(LAB_ID_REGEX, 'id must be lowercase kebab-case (max 64 chars)'),
   title: z.string().min(1).max(120),
@@ -74,13 +96,47 @@ export const LabDefinitionSchema = z.object({
     ),
   tools: z.array(LabToolSchema).default([]),
   debrief: LabDebriefSchema,
+  i18n: LabI18nSchema.optional(),
 })
 
 export type LabTarget = z.infer<typeof LabTargetSchema>
 export type LabHint = z.infer<typeof LabHintSchema>
 export type LabTool = z.infer<typeof LabToolSchema>
 export type LabDebrief = z.infer<typeof LabDebriefSchema>
+export type LabLocaleTranslation = z.infer<typeof LabLocaleTranslationSchema>
+export type LabI18n = z.infer<typeof LabI18nSchema>
 export type LabDefinition = z.infer<typeof LabDefinitionSchema>
+
+export function localizeLab(lab: LabDefinition, locale: Locale): LabDefinition {
+  if (locale !== 'id') return lab
+  const tr = lab.i18n?.id
+  if (!tr) return lab
+
+  return {
+    ...lab,
+    title: tr.title ?? lab.title,
+    summary: tr.summary ?? lab.summary,
+    objectives: tr.objectives ?? lab.objectives,
+    targets: lab.targets.map((target) => ({
+      ...target,
+      label: tr.target_labels?.[target.service] ?? target.label,
+    })),
+    hints: [
+      { ...lab.hints[0], text: tr.hints?.[0] ?? lab.hints[0].text },
+      { ...lab.hints[1], text: tr.hints?.[1] ?? lab.hints[1].text },
+      { ...lab.hints[2], text: tr.hints?.[2] ?? lab.hints[2].text },
+    ],
+    tools: lab.tools.map((tool) => ({
+      ...tool,
+      why: tr.tool_whys?.[tool.binary] ?? tool.why,
+    })),
+    debrief: {
+      ...lab.debrief,
+      root_cause: tr.debrief?.root_cause ?? lab.debrief.root_cause,
+      defensive_fix: tr.debrief?.defensive_fix ?? lab.debrief.defensive_fix,
+    },
+  }
+}
 
 export interface ProgressRecord {
   lab_id: string

@@ -1,0 +1,16 @@
+services:
+  configd:
+    build: .
+    ports:
+      - "127.0.0.1:18014:3000"
+    mem_limit: 128m
+    pids_limit: 64
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s=require('net').connect(3000,'127.0.0.1');s.on('data',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    labels:
+      hts.managed: "true"
+      hts.lab_id: "014-network-tcp-configd"
