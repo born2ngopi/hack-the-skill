@@ -3,25 +3,29 @@ import {
   DockerManager,
   aggregateContainerState,
   classifyDockerError,
+  parseDockerPortsString,
   parseDockerPsNdjson,
+  resolveLiveTargets,
 } from '../server/utils/dockerManager'
 
 describe('dockerManager helpers', () => {
-  it('parses NDJSON docker ps output and comma-separated labels', () => {
+  it('parses NDJSON docker ps output, comma-separated labels, and live loopback ports', () => {
     const ndjson = [
       JSON.stringify({
         ID: 'aaa',
         Names: 'hts-002-api-1',
         State: 'running',
         Status: 'Up 10 seconds (healthy)',
-        Labels: 'hts.managed=true,hts.lab_id=002-auth-jwt-idor-api,com.docker.compose.project=hts-002-auth-jwt-idor-api',
+        Ports: '127.0.0.1:18000->3000/tcp',
+        Labels: 'hts.managed=true,hts.lab_id=002-auth-jwt-idor-api,com.docker.compose.project=hts-002-auth-jwt-idor-api,com.docker.compose.service=api',
       }),
       JSON.stringify({
         ID: 'bbb',
         Names: 'hts-002-redis-1',
         State: 'running',
         Status: 'Up 11 seconds (healthy)',
-        Labels: 'hts.managed=true,hts.lab_id=002-auth-jwt-idor-api,com.docker.compose.project=hts-002-auth-jwt-idor-api',
+        Ports: '6379/tcp',
+        Labels: 'hts.managed=true,hts.lab_id=002-auth-jwt-idor-api,com.docker.compose.project=hts-002-auth-jwt-idor-api,com.docker.compose.service=redis',
       }),
     ].join('\n')
 
@@ -29,7 +33,17 @@ describe('dockerManager helpers', () => {
     expect(parsed).toHaveLength(2)
     expect(parsed[0].labId).toBe('002-auth-jwt-idor-api')
     expect(parsed[0].project).toBe('hts-002-auth-jwt-idor-api')
+    expect(parsed[0].service).toBe('api')
+    expect(parsed[0].hostPorts).toEqual([18000])
+    expect(parseDockerPortsString('127.0.0.1:18001->80/tcp, 127.0.0.1:18002->443/tcp')).toEqual([18001, 18002])
     expect(aggregateContainerState(parsed)).toBe('running')
+
+    const liveTargets = resolveLiveTargets(
+      [{ service: 'api', label: 'API', protocol: 'http', port: 18002 }],
+      parsed,
+    )
+    expect(liveTargets[0].port).toBe(18000)
+    expect(liveTargets[0].resolvedEntrypoint).toBe('http://127.0.0.1:18000')
   })
 
   it('classifies daemon unavailable, permission denied, and port in use errors', () => {

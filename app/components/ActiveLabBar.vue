@@ -12,7 +12,6 @@ const emit = defineEmits<{
 const stopping = ref(false)
 const copied = ref(false)
 const stopError = ref('')
-const { t } = useLocale()
 
 async function copyEntrypoint() {
   if (!props.activeLab.entrypoint) return
@@ -35,7 +34,7 @@ async function stopAll() {
     emit('stopped')
   } catch (err: unknown) {
     const e = err as { data?: { data?: { message?: string }; message?: string }; message?: string }
-    stopError.value = e.data?.data?.message || e.data?.message || e.message || t('activeBar.stopErrorFallback')
+    stopError.value = e.data?.data?.message || e.data?.message || e.message || 'Failed to stop labs.'
   } finally {
     stopping.value = false
   }
@@ -46,16 +45,16 @@ async function stopAll() {
   <div class="active-bar" role="status" aria-live="polite">
     <div class="active-bar-inner">
       <div class="active-info">
-        <span class="status-label status-running">{{ t('activeBar.badge') }}</span>
+        <span class="status-label status-running">ACTIVE TARGET</span>
         <NuxtLink :to="`/labs/${activeLab.id}`" class="active-title">{{ activeLab.title }}</NuxtLink>
         <code v-if="activeLab.entrypoint" class="mono active-target">{{ activeLab.entrypoint }}</code>
       </div>
       <div class="active-actions">
         <button v-if="activeLab.entrypoint" type="button" class="btn btn-sm" @click="copyEntrypoint">
-          {{ copied ? t('activeBar.copied') : t('activeBar.copyTarget') }}
+          {{ copied ? 'Copied' : 'Copy Target' }}
         </button>
         <button type="button" class="btn btn-danger btn-sm" :disabled="stopping" @click="stopAll">
-          {{ stopping ? t('activeBar.stopping') : t('activeBar.stopAll') }}
+          {{ stopping ? 'Stopping...' : 'Stop All Labs' }}
         </button>
       </div>
     </div>
@@ -65,14 +64,14 @@ async function stopAll() {
 
 <style scoped>
 .active-bar {
-  background: #1b1914;
-  border-bottom: 1px solid #6b5221;
+  background: var(--status-active-bg);
+  border-bottom: 1px solid var(--status-active-border);
 }
 
 .active-bar-inner {
-  max-width: 1180px;
+  max-width: 1220px;
   margin: 0 auto;
-  padding: 0.6rem 1.25rem;
+  padding: 0.55rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -90,14 +89,15 @@ async function stopAll() {
 
 .active-title {
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .active-target {
-  color: var(--accent-amber);
-  font-size: 0.85rem;
+  color: var(--status-active);
+  font-size: 0.84rem;
+  font-weight: 600;
   word-break: break-all;
 }
 
@@ -109,10 +109,10 @@ async function stopAll() {
 }
 
 .active-error {
-  max-width: 1180px;
+  max-width: 1220px;
   margin: 0 auto;
   padding: 0 1.25rem 0.6rem;
   color: var(--status-error);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 </style>

@@ -32,6 +32,7 @@ async function pollStatusOnce() {
     }
     if (status.state !== 'starting' && status.state !== 'stopping' && status.state !== 'building') {
       stopPolling()
+      await refresh()
       await refreshOverview?.()
     }
   } catch {
@@ -74,7 +75,7 @@ async function onProgressChanged() {
 <template>
   <div class="detail-page">
     <div class="back-row">
-      <NuxtLink to="/" class="back-link">{{ t('detail.backToWorkbench') }}</NuxtLink>
+      <NuxtLink to="/labs" class="back-link">{{ t('detail.backToWorkbench') }}</NuxtLink>
     </div>
 
     <div v-if="error" class="alert alert-error" role="alert">
@@ -87,12 +88,17 @@ async function onProgressChanged() {
 
     <template v-else-if="lab">
       <header class="lab-header">
-        <div class="lab-badges">
-          <span class="mono level-pill">{{ t('detail.levelBadge', { level: lab.level }) }}</span>
-          <span class="muted">{{ domainLabel(lab.domain) }}</span>
-          <span :class="['status-label', `status-${lab.status}`]">{{ statusLabel(lab.status).toUpperCase() }}</span>
+        <div class="header-emblem">
+          <DomainIcon :domain="lab.domain" :size="40" />
         </div>
-        <h1 class="lab-heading">{{ lab.title }}</h1>
+        <div class="header-text">
+          <div class="lab-badges">
+            <span class="mono level-pill">{{ t('detail.levelBadge', { level: lab.level }) }}</span>
+            <span class="muted">{{ domainLabel(lab.domain) }}</span>
+            <span :class="['status-label', `status-${lab.status}`]">{{ statusLabel(lab.status).toUpperCase() }}</span>
+          </div>
+          <h1 class="lab-heading">{{ lab.title }}</h1>
+        </div>
       </header>
 
       <div class="detail-grid">
@@ -163,13 +169,33 @@ async function onProgressChanged() {
 }
 
 .back-link:hover {
-  color: var(--accent-amber);
+  color: var(--accent-primary);
 }
 
 .lab-header {
   display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.header-emblem {
+  width: 60px;
+  height: 60px;
+  border-radius: var(--radius-md);
+  background: var(--banner-bg);
+  border: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.header-text {
+  display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.3rem;
+  min-width: 0;
 }
 
 .lab-badges {
@@ -181,7 +207,7 @@ async function onProgressChanged() {
 }
 
 .level-pill {
-  color: var(--accent-amber);
+  color: var(--accent-primary);
   font-weight: 700;
 }
 

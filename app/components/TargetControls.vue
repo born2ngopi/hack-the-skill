@@ -151,7 +151,7 @@ async function copyTarget(text: string, idx: number) {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-sm);
   padding: 0.65rem 0.75rem;
-  background: var(--bg-canvas);
+  background: var(--bg-inset);
 }
 
 .target-meta {
@@ -175,7 +175,7 @@ async function copyTarget(text: string, idx: number) {
 }
 
 .target-code {
-  color: var(--accent-amber);
+  color: var(--accent-primary);
   font-size: 0.84rem;
   word-break: break-all;
 }

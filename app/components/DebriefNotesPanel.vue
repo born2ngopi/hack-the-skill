@@ -116,7 +116,7 @@ async function saveNotes() {
   margin: 0;
   font-size: 0.86rem;
   font-weight: 600;
-  color: var(--accent-amber);
+  color: var(--accent-primary);
 }
 
 .ref-list {

@@ -61,7 +61,7 @@ async function copyInstall(cmd: string, binary: string) {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-sm);
   padding: 0.75rem 0.85rem;
-  background: var(--bg-canvas);
+  background: var(--bg-inset);
 }
 
 .tool-name-wrap {

@@ -36,10 +36,18 @@ const MAX_AGGREGATE_MEM_BYTES = 1024 * 1024 * 1024
 const MAX_PIDS = 256
 const MAX_CPUS = 1.0
 
+export interface ComposePortMapping {
+  service: string
+  hostPort: number
+  containerPort: number
+  protocol: string
+}
+
 export interface ComposeLintResult {
   ok: boolean
   violations: string[]
   publishedPorts: number[]
+  portMappings: ComposePortMapping[]
 }
 
 export function parseMemoryBytes(value: unknown): number | null {
@@ -125,6 +133,7 @@ function verifyContainedPath(labRealDir: string, candidatePath: string, label: s
 export function lintComposeContent(rawYaml: string, labId: string, labDir: string): ComposeLintResult {
   const violations: string[] = []
   const publishedPorts: number[] = []
+  const portMappings: ComposePortMapping[] = []
 
   // Strip comment-only lines and check raw interpolation tokens as defense in depth
   const nonCommentLines = rawYaml
@@ -140,7 +149,7 @@ export function lintComposeContent(rawYaml: string, labId: string, labDir: strin
     for (const err of doc.errors) {
       violations.push(`yaml parse error: ${err.message}`)
     }
-    return { ok: false, violations, publishedPorts }
+    return { ok: false, violations, publishedPorts, portMappings }
   }
 
   checkAstForForbiddenConstructs(doc.contents, violations, 'compose')
@@ -148,7 +157,7 @@ export function lintComposeContent(rawYaml: string, labId: string, labDir: strin
   const parsed = doc.toJSON() as Record<string, unknown> | null
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     violations.push('compose: root document must be a YAML mapping')
-    return { ok: false, violations, publishedPorts }
+    return { ok: false, violations, publishedPorts, portMappings }
   }
 
   let labRealDir: string
@@ -156,7 +165,7 @@ export function lintComposeContent(rawYaml: string, labId: string, labDir: strin
     labRealDir = fs.realpathSync(labDir)
   } catch {
     violations.push(`lab directory "${labDir}" does not exist`)
-    return { ok: false, violations, publishedPorts }
+    return { ok: false, violations, publishedPorts, portMappings }
   }
 
   for (const key of Object.keys(parsed)) {
@@ -174,7 +183,7 @@ export function lintComposeContent(rawYaml: string, labId: string, labDir: strin
   const servicesObj = parsed.services
   if (!servicesObj || typeof servicesObj !== 'object' || Array.isArray(servicesObj)) {
     violations.push('compose: "services" mapping is required')
-    return { ok: false, violations, publishedPorts }
+    return { ok: false, violations, publishedPorts, portMappings }
   }
 
   const serviceEntries = Object.entries(servicesObj as Record<string, unknown>)
@@ -238,7 +247,11 @@ export function lintComposeContent(rawYaml: string, labId: string, labDir: strin
           if (!match) {
             violations.push(`${prefix}.ports: "${p}" must bind strictly to 127.0.0.1:18000-18999`)
           } else {
-            publishedPorts.push(Number(match[1]))
+            const hostPort = Number(match[1])
+            const containerPort = Number(match[2])
+            const protocol = match[4] || 'tcp'
+            publishedPorts.push(hostPort)
+            portMappings.push({ service: svcName, hostPort, containerPort, protocol })
           }
         }
       }
@@ -318,13 +331,14 @@ export function lintComposeContent(rawYaml: string, labId: string, labDir: strin
     ok: violations.length === 0,
     violations,
     publishedPorts,
+    portMappings,
   }
 }
 
 export function lintComposeFile(labDir: string, labId: string): ComposeLintResult {
   const composePath = path.join(labDir, 'docker-compose.yml')
   if (!fs.existsSync(composePath)) {
-    return { ok: false, violations: ['docker-compose.yml not found'], publishedPorts: [] }
+    return { ok: false, violations: ['docker-compose.yml not found'], publishedPorts: [], portMappings: [] }
   }
   const raw = fs.readFileSync(composePath, 'utf8')
   return lintComposeContent(raw, labId, labDir)

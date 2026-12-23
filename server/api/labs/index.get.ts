@@ -8,7 +8,7 @@ import {
   type LabLevel,
 } from '../../../shared/labContract'
 import type { ActiveLabInfo, DomainMatrix, LabSummaryItem, LabsIndexResponse } from '../../../shared/apiTypes'
-import { aggregateContainerState, dockerManager } from '../../utils/dockerManager'
+import { aggregateContainerState, dockerManager, resolveLiveTargets } from '../../utils/dockerManager'
 import { discoverLabs } from '../../utils/labLoader'
 import { resolveEventLocale } from '../../utils/locale'
 import { progressStore } from '../../utils/progressStore'
@@ -44,10 +44,7 @@ export default defineEventHandler(async (event): Promise<LabsIndexResponse> => {
       matrix[lab.domain as LabDomain][lab.level as LabLevel].solved += 1
     }
 
-    const targets = lab.targets.map((t) => ({
-      ...t,
-      resolvedEntrypoint: deriveTargetEntrypoint(t),
-    }))
+    const targets = resolveLiveTargets(lab.targets, labContainers)
 
     if ((runtimeState === 'running' || runtimeState === 'starting') && !activeLab) {
       activeLab = {

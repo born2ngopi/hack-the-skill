@@ -1,7 +1,12 @@
 import { execFile } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import type { ApiErrorData, RuntimeState } from '../../shared/apiTypes'
+import { lintComposeFile } from '../../shared/composeLinter'
+import { deriveTargetEntrypoint, type LabTarget } from '../../shared/labContract'
+import { allocatePortsForMappings, buildPortOverrideYaml } from '../../shared/portAllocator'
 
 const execFileAsync = promisify(execFile)
 
@@ -16,6 +21,8 @@ export interface DockerContainerInfo {
   status: string
   labId: string
   project: string
+  service: string
+  hostPorts: number[]
 }
 
 export interface LabJobStatus {
@@ -42,6 +49,20 @@ export function parseDockerLabelsString(raw: string): Record<string, string> {
   return result
 }
 
+export function parseDockerPortsString(raw: string): number[] {
+  if (!raw) return []
+  const ports: number[] = []
+  const regex = /127\.0\.0\.1:([0-9]+)->/g
+  let match: RegExpExecArray | null
+  while ((match = regex.exec(raw)) !== null) {
+    const port = Number(match[1])
+    if (Number.isInteger(port) && !ports.includes(port)) {
+      ports.push(port)
+    }
+  }
+  return ports
+}
+
 export function parseDockerPsNdjson(stdout: string): DockerContainerInfo[] {
   const containers: DockerContainerInfo[] = []
   for (const line of stdout.split('\n')) {
@@ -57,12 +78,31 @@ export function parseDockerPsNdjson(stdout: string): DockerContainerInfo[] {
         status: obj.Status || '',
         labId: labels['hts.lab_id'] || '',
         project: labels['com.docker.compose.project'] || '',
+        service: labels['com.docker.compose.service'] || '',
+        hostPorts: parseDockerPortsString(obj.Ports || ''),
       })
     } catch {
       // Ignore unparseable lines
     }
   }
   return containers
+}
+
+export function resolveLiveTargets(
+  targets: LabTarget[],
+  labContainers: DockerContainerInfo[],
+): Array<LabTarget & { resolvedEntrypoint: string }> {
+  return targets.map((target) => {
+    const svcContainer =
+      labContainers.find((c) => c.service === target.service && c.hostPorts.length > 0) ??
+      labContainers.find((c) => c.hostPorts.length > 0)
+    const livePort = svcContainer?.hostPorts[0]
+    const effectiveTarget: LabTarget = livePort ? { ...target, port: livePort, entrypoint: undefined } : target
+    return {
+      ...effectiveTarget,
+      resolvedEntrypoint: deriveTargetEntrypoint(effectiveTarget),
+    }
+  })
 }
 
 export function classifyDockerError(rawMessage: string): ApiErrorData {
@@ -162,25 +202,26 @@ export class DockerManager {
     }
   }
 
-  async getReconciledLabState(labId: string): Promise<LabJobStatus> {
+  async getReconciledLabState(labId: string): Promise<LabJobStatus & { containers: DockerContainerInfo[] }> {
     const job = this.jobs.get(labId)
     if (this.busy && this.activeJobLabId === labId && job) {
-      return job
+      return { ...job, containers: [] }
     }
     const { containers, error } = await this.listManagedContainers()
     if (error) {
-      return { state: 'error', error, logs: job?.logs ?? [] }
+      return { state: 'error', error, logs: job?.logs ?? [], containers: [] }
     }
     const mine = containers.filter((c) => c.labId === labId)
     if (mine.length === 0) {
-      if (job?.state === 'error') return job
-      return { state: 'idle', error: null, logs: job?.logs ?? [] }
+      if (job?.state === 'error') return { ...job, containers: [] }
+      return { state: 'idle', error: null, logs: job?.logs ?? [], containers: [] }
     }
     const liveState = aggregateContainerState(mine)
     return {
       state: liveState,
       error: liveState === 'error' ? job?.error ?? null : null,
       logs: job?.logs ?? [],
+      containers: mine,
     }
   }
 
@@ -211,6 +252,22 @@ export class DockerManager {
     }
   }
 
+  private async prepareDynamicPortOverride(
+    labId: string,
+    labDir: string,
+    project: string,
+  ): Promise<{ overrideFile: string | null; summary: string }> {
+    const lint = lintComposeFile(labDir, labId)
+    if (!lint.ok || lint.portMappings.length === 0) {
+      return { overrideFile: null, summary: '' }
+    }
+    const allocations = await allocatePortsForMappings(lint.portMappings)
+    const overrideFile = path.join(os.tmpdir(), `hts-ports-${project}-${Date.now()}.yml`)
+    fs.writeFileSync(overrideFile, buildPortOverrideYaml(allocations), 'utf8')
+    const summary = allocations.map((a) => `${a.service} -> 127.0.0.1:${a.allocatedPort}`).join(', ')
+    return { overrideFile, summary }
+  }
+
   startLabAsync(labId: string, labDir: string): { accepted: boolean } {
     if (!this.tryAcquire(labId)) return { accepted: false }
     this.jobs.set(labId, { state: 'starting', error: null, logs: ['Starting lab containers...'] })
@@ -219,11 +276,18 @@ export class DockerManager {
     const project = `hts-${labId}`
 
     void (async () => {
+      let overrideFile: string | null = null
       try {
         await this.stopOtherProjects(labId)
+        const prep = await this.prepareDynamicPortOverride(labId, labDir, project)
+        overrideFile = prep.overrideFile
+        if (prep.summary) {
+          this.setJob(labId, 'starting', null, `Dynamic port allocation: ${prep.summary}`)
+        }
+        const fileArgs = overrideFile ? ['-f', composeFile, '-f', overrideFile] : ['-f', composeFile]
         const { stdout, stderr } = await this.runner(
           'docker',
-          ['compose', '-p', project, '-f', composeFile, 'up', '-d', '--build', '--wait', '--wait-timeout', '60'],
+          ['compose', '-p', project, ...fileArgs, 'up', '-d', '--build', '--wait', '--wait-timeout', '60'],
           { timeout: START_TIMEOUT_MS, maxBuffer: 2 * 1024 * 1024 },
         )
         this.setJob(labId, 'running', null, `${stdout}\n${stderr}`)
@@ -232,6 +296,13 @@ export class DockerManager {
         const classified = classifyDockerError(e.stderr || e.message || '')
         this.setJob(labId, 'error', classified, `${e.stdout || ''}\n${e.stderr || e.message || ''}`)
       } finally {
+        if (overrideFile) {
+          try {
+            fs.rmSync(overrideFile, { force: true })
+          } catch {
+            // Ignore temp cleanup failure
+          }
+        }
         this.release()
       }
     })()
@@ -279,22 +350,37 @@ export class DockerManager {
     const project = `hts-${labId}`
 
     void (async () => {
+      let overrideFile: string | null = null
       try {
         await this.stopOtherProjects(labId)
         await this.runner('docker', ['compose', '-p', project, '-f', composeFile, 'down', '-v'], {
           timeout: STOP_TIMEOUT_MS,
           maxBuffer: 1024 * 1024,
         })
+        const prep = await this.prepareDynamicPortOverride(labId, labDir, project)
+        overrideFile = prep.overrideFile
+        if (prep.summary) {
+          this.setJob(labId, 'starting', null, `Dynamic port allocation: ${prep.summary}`)
+        }
+        const fileArgs = overrideFile ? ['-f', composeFile, '-f', overrideFile] : ['-f', composeFile]
         const { stdout, stderr } = await this.runner(
           'docker',
-          ['compose', '-p', project, '-f', composeFile, 'up', '-d', '--wait', '--wait-timeout', '60'],
+          ['compose', '-p', project, ...fileArgs, 'up', '-d', '--wait', '--wait-timeout', '60'],
           { timeout: START_TIMEOUT_MS, maxBuffer: 2 * 1024 * 1024 },
         )
         this.setJob(labId, 'running', null, `${stdout}\n${stderr}`)
       } catch (err) {
         const e = err as { stderr?: string; stdout?: string; message?: string }
-        this.setJob(labId, 'error', classifyDockerError(e.stderr || e.message || ''), `${e.stdout || ''}\n${e.stderr || e.message || ''}`)
+        const classified = classifyDockerError(e.stderr || e.message || '')
+        this.setJob(labId, 'error', classified, `${e.stdout || ''}\n${e.stderr || e.message || ''}`)
       } finally {
+        if (overrideFile) {
+          try {
+            fs.rmSync(overrideFile, { force: true })
+          } catch {
+            // Ignore temp cleanup failure
+          }
+        }
         this.release()
       }
     })()

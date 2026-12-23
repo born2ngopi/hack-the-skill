@@ -111,19 +111,10 @@ export function validateAllLabs(labsRoot: string): { ok: boolean; results: LabVa
     .sort((a, b) => a.name.localeCompare(b.name))
 
   const results: LabValidationResult[] = []
-  const portOwners = new Map<number, string>()
 
   for (const entry of entries) {
     const res = validateLabDir(path.join(labsRoot, entry.name))
     results.push(res)
-    for (const port of res.publishedPorts) {
-      const prev = portOwners.get(port)
-      if (prev && prev !== res.labId) {
-        globalErrors.push(`Port collision on 127.0.0.1:${port} between "${prev}" and "${res.labId}"`)
-      } else {
-        portOwners.set(port, res.labId)
-      }
-    }
   }
 
   const ok = globalErrors.length === 0 && results.length > 0 && results.every((r) => r.ok)

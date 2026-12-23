@@ -33,7 +33,7 @@ Use this skill whenever the user asks to create a new cybersecurity practice lab
 1. **Inspect Learner Progress & Existing Labs:**
    - Read `data/progress.csv` (if it exists) to see solved labs, domains, levels, `hints_used`, and `attempts`.
    - Read `skills/create-new-labs/references/rubric.md` for Level 0 to 3 archetypes.
-   - Scan `labs/` to determine the next sequential kebab-case `lab_id` (e.g. `004-<domain>-<slug>`) and the next unused port in `18000-18999`.
+   - Scan `labs/` to determine the next sequential kebab-case `lab_id` (e.g. `004-<domain>-<slug>`). Because host ports are allocated dynamically at runtime starting from `127.0.0.1:18000` (auto-incrementing if a port is occupied), new labs can simply declare default `127.0.0.1:18000:<container_port>` in `docker-compose.yml` and `port: 18000` in `lab.json` without worrying about cross-lab port collisions. Avoid hardcoding a specific port number in `summary` prose; refer to the target shown in the UI instead.
    - Choose the target domain/level: reinforce domains where `hints_used >= 2` or `attempts >= 3`, or advance unexplored domains at Level 0/1 before moving to Level 2/3. Honor explicit user topic requests when given.
 2. **Author the Lab Folder (`labs/<id>/`):**
    - Inspect `schemas/lab.schema.json` and the 3 canonical starter labs (`001-recon-headers-backup`, `002-auth-jwt-idor-api`, `003-linux-privesc-sudo`) for exact structure.

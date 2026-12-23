@@ -1,7 +1,7 @@
 import { defineEventHandler, getRouterParam } from 'h3'
 import { deriveTargetEntrypoint, localizeLab } from '../../../../shared/labContract'
 import type { LabDetailResponse } from '../../../../shared/apiTypes'
-import { dockerManager } from '../../../utils/dockerManager'
+import { dockerManager, resolveLiveTargets } from '../../../utils/dockerManager'
 import { loadLabById } from '../../../utils/labLoader'
 import { resolveEventLocale } from '../../../utils/locale'
 import { progressStore } from '../../../utils/progressStore'
@@ -28,10 +28,7 @@ export default defineEventHandler(async (event): Promise<LabDetailResponse> => {
     level: lab.level,
     summary: lab.summary,
     objectives: lab.objectives,
-    targets: lab.targets.map((t) => ({
-      ...t,
-      resolvedEntrypoint: deriveTargetEntrypoint(t),
-    })),
+    targets: resolveLiveTargets(lab.targets, runtime.containers),
     status: progress.status,
     hints_used: progress.hints_used,
     attempts: progress.attempts,

@@ -150,12 +150,12 @@ async function skipLab() {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-sm);
   padding: 0.7rem 0.8rem;
-  background: var(--bg-canvas);
+  background: var(--bg-inset);
 }
 
 .hint-tier {
   font-size: 0.8rem;
-  color: var(--accent-amber);
+  color: var(--accent-primary);
   font-weight: 600;
   margin-bottom: 0.25rem;
 }
