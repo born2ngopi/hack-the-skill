@@ -1,7 +1,7 @@
 import { defineEventHandler, getRouterParam } from 'h3'
 import { deriveTargetEntrypoint, localizeLab } from '../../../../shared/labContract'
 import type { LabDetailResponse } from '../../../../shared/apiTypes'
-import { dockerManager, resolveLiveTargets } from '../../../utils/dockerManager'
+import { dockerManager, resolveLiveTargets, rewritePortReferences } from '../../../utils/dockerManager'
 import { loadLabById } from '../../../utils/labLoader'
 import { resolveEventLocale } from '../../../utils/locale'
 import { progressStore } from '../../../utils/progressStore'
@@ -18,7 +18,14 @@ export default defineEventHandler(async (event): Promise<LabDetailResponse> => {
   ])
 
   const debriefUnlocked = progress.status === 'solved' || progress.status === 'skipped'
-  const revealedHints = lab.hints.filter((h) => h.tier <= progress.hints_used)
+  const isRunning = runtime.state === 'running'
+  const liveTargets = resolveLiveTargets(lab.targets, runtime.containers)
+  const revealedHints = lab.hints
+    .filter((h) => h.tier <= progress.hints_used)
+    .map((h) => ({
+      ...h,
+      text: rewritePortReferences(h.text, lab.targets, liveTargets, isRunning),
+    }))
   const notes = progressStore.readNotes(lab.id)
 
   return {
@@ -26,9 +33,9 @@ export default defineEventHandler(async (event): Promise<LabDetailResponse> => {
     title: lab.title,
     domain: lab.domain,
     level: lab.level,
-    summary: lab.summary,
-    objectives: lab.objectives,
-    targets: resolveLiveTargets(lab.targets, runtime.containers),
+    summary: rewritePortReferences(lab.summary, lab.targets, liveTargets, isRunning),
+    objectives: lab.objectives.map((obj) => rewritePortReferences(obj, lab.targets, liveTargets, isRunning)),
+    targets: liveTargets,
     status: progress.status,
     hints_used: progress.hints_used,
     attempts: progress.attempts,

@@ -105,6 +105,29 @@ export function resolveLiveTargets(
   })
 }
 
+export function rewritePortReferences(
+  text: string,
+  declaredTargets: LabTarget[],
+  liveTargets: Array<LabTarget & { resolvedEntrypoint: string }>,
+  isRunning: boolean,
+): string {
+  let out = text
+  for (let i = 0; i < declaredTargets.length; i++) {
+    const oldPort = declaredTargets[i]?.port
+    const newPort = liveTargets[i]?.port
+    if (!oldPort) continue
+    const pattern = new RegExp(`\\b${oldPort}\\b`, 'g')
+    if (isRunning && newPort) {
+      if (oldPort !== newPort) {
+        out = out.replace(pattern, String(newPort))
+      }
+    } else {
+      out = out.replace(pattern, '<port>')
+    }
+  }
+  return out
+}
+
 export function classifyDockerError(rawMessage: string): ApiErrorData {
   const msg = rawMessage || 'Docker command failed'
   const lower = msg.toLowerCase()

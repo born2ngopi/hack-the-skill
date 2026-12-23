@@ -67,7 +67,7 @@ const primaryTarget = computed(() => props.lab.targets[0] ?? null)
 
       <div class="card-tech-row mono">
         <span v-if="primaryTarget" class="tech-chip">
-          {{ primaryTarget.protocol.toUpperCase() }} :{{ primaryTarget.port }}
+          {{ lab.runtime_state === 'running' ? `${primaryTarget.protocol.toUpperCase()} :${primaryTarget.port}` : `${primaryTarget.protocol.toUpperCase()} dynamic` }}
         </span>
         <span class="muted">Hints {{ lab.hints_used }}/3</span>
         <span class="muted">Tries {{ lab.attempts }}</span>

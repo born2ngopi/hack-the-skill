@@ -6,6 +6,7 @@ import {
   parseDockerPortsString,
   parseDockerPsNdjson,
   resolveLiveTargets,
+  rewritePortReferences,
 } from '../server/utils/dockerManager'
 
 describe('dockerManager helpers', () => {
@@ -44,6 +45,22 @@ describe('dockerManager helpers', () => {
     )
     expect(liveTargets[0].port).toBe(18000)
     expect(liveTargets[0].resolvedEntrypoint).toBe('http://127.0.0.1:18000')
+    expect(
+      rewritePortReferences(
+        'Connect to 127.0.0.1:18002 or -p 18002',
+        [{ service: 'api', label: 'API', protocol: 'http', port: 18002 }],
+        liveTargets,
+        true,
+      ),
+    ).toBe('Connect to 127.0.0.1:18000 or -p 18000')
+    expect(
+      rewritePortReferences(
+        'Connect to 127.0.0.1:18002 or -p 18002',
+        [{ service: 'api', label: 'API', protocol: 'http', port: 18002 }],
+        liveTargets,
+        false,
+      ),
+    ).toBe('Connect to 127.0.0.1:<port> or -p <port>')
   })
 
   it('classifies daemon unavailable, permission denied, and port in use errors', () => {

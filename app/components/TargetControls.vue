@@ -18,7 +18,13 @@ const actionError = ref<ApiErrorData | null>(null)
 const pendingAction = ref<string | null>(null)
 const copiedIndex = ref<number | null>(null)
 const showLogs = ref(false)
-const { t, runtimeLabel, localizeError } = useLocale()
+const { locale, t, runtimeLabel, localizeError } = useLocale()
+
+const idlePortHint = computed(() =>
+  locale.value === 'id'
+    ? 'Klik Mulai Lab untuk mengalokasikan port dinamis (127.0.0.1:18000+).'
+    : 'Click Start Lab to allocate a live dynamic port (127.0.0.1:18000+).',
+)
 
 const isTransitioning = computed(() => props.state === 'starting' || props.state === 'stopping' || props.state === 'building')
 const displayedError = computed(() => localizeError(actionError.value || props.error))
@@ -64,14 +70,17 @@ async function copyTarget(text: string, idx: number) {
       <div v-for="(target, idx) in targets" :key="target.service" class="target-item">
         <div class="target-meta">
           <span class="target-label">{{ target.label }}</span>
-          <span class="mono muted">{{ target.protocol.toUpperCase() }} :{{ target.port }}</span>
+          <span class="mono muted">
+            {{ state === 'running' ? `${target.protocol.toUpperCase()} :${target.port}` : `${target.protocol.toUpperCase()} (dynamic)` }}
+          </span>
         </div>
-        <div class="target-cmd-row">
+        <div v-if="state === 'running'" class="target-cmd-row">
           <code class="mono target-code">{{ target.resolvedEntrypoint }}</code>
           <button type="button" class="btn btn-sm" @click="copyTarget(target.resolvedEntrypoint, idx)">
             {{ copiedIndex === idx ? t('controls.copied') : t('controls.copy') }}
           </button>
         </div>
+        <p v-else class="muted target-idle-note">{{ idlePortHint }}</p>
       </div>
     </div>
 
@@ -178,6 +187,11 @@ async function copyTarget(text: string, idx: number) {
   color: var(--accent-primary);
   font-size: 0.84rem;
   word-break: break-all;
+}
+
+.target-idle-note {
+  margin: 0.25rem 0 0;
+  font-size: 0.83rem;
 }
 
 .btn-row {
